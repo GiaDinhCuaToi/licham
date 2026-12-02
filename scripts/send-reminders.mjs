@@ -1,0 +1,53 @@
+// Mỗi sáng (xem .github/workflows/send-reminders.yml): với từng gia đình, tính các sự kiện đến hạn
+// nhắc hôm nay ("còn N ngày nữa") theo ÂM LỊCH VIỆT NAM (múi giờ +7) rồi gửi thông báo đẩy tới mọi
+// thiết bị đã bật thông báo của gia đình đó.
+//
+// Log chỉ in số lượng — không in tên sự kiện / tên gia đình (log của repo công khai ai cũng xem được).
+import { setup, listFamilyFiles, readJson, sendToDevices } from "./push-common.mjs"
+import { allReminderEvents, dueReminders, todayVN, countdownText, titleWithNth } from "./shared/events.js"
+import { THU } from "./shared/amlich.js"
+
+const { open } = await setup()
+const today = todayVN()
+const files = await listFamilyFiles()
+let families = 0
+let total = { sent: 0, gone: 0, failed: 0 }
+
+for (const file of files) {
+  let fam
+  try {
+    fam = await open(await readJson(file))
+  } catch {
+    console.log(`::warning::Không mở được ${file} (khóa SERVER_PRIVATE_KEY không khớp?)`)
+    continue
+  }
+  if (!fam.devices?.length) continue
+  const due = dueReminders(allReminderEvents(fam.events || [], fam.settings || {}), today)
+  if (!due.length) continue
+  families++
+
+  const line = ({ ev, occ }) => {
+    const wd = THU[(occ.jd + 1) % 7]
+    const lunar = `${occ.lunar.day}/${occ.lunar.month}${occ.lunar.leap ? " nhuận" : ""} âm lịch`
+    return { head: `${countdownText(occ.daysLeft)}: ${titleWithNth(ev, occ)}`, when: `${wd}, ${occ.solar.day}/${occ.solar.month}/${occ.solar.year} (${lunar})` }
+  }
+
+  let payload
+  if (due.length === 1) {
+    const l = line(due[0])
+    payload = { title: `🔔 ${l.head}`, body: `${l.when}${due[0].ev.note ? "\n" + due[0].ev.note : ""}`, tag: `remind-${today.year}${today.month}${today.day}`, hash: "#/" }
+  } else {
+    payload = {
+      title: `🔔 ${fam.name}: ${due.length} lời nhắc hôm nay`,
+      body: due.map((x) => line(x).head).join("\n"),
+      tag: `remind-${today.year}${today.month}${today.day}`,
+      hash: "#/",
+    }
+  }
+  const r = await sendToDevices(fam.devices, payload)
+  total.sent += r.sent
+  total.gone += r.gone
+  total.failed += r.failed
+}
+
+console.log(`Ngày ${today.day}/${today.month}/${today.year}: ${files.length} gia đình, ${families} gia đình có nhắc. Đã gửi ${total.sent} thông báo (${total.gone} thiết bị hết hạn, ${total.failed} lỗi).`)

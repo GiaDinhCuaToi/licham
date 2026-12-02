@@ -1,0 +1,255 @@
+// Tính lần xảy ra kế tiếp của sự kiện (âm lịch / dương lịch) và số ngày còn lại.
+// Dùng chung cho trình duyệt và GitHub Action nhắc lịch (scripts/send-reminders.mjs).
+import {
+  jdFromDate,
+  jdToDate,
+  solar2lunar,
+  lunar2solar,
+  lunarMonthLength,
+  leapMonthOfYear,
+  canChiYear,
+} from "./amlich.js"
+
+/**
+ * Sự kiện:
+ * {
+ *   id, title, type: "gio"|"sinhnhat"|"cuoi"|"le"|"khac",
+ *   calendar: "lunar"|"solar",
+ *   day, month, year?,        // year: năm gốc (năm sinh / năm mất / năm cưới) hoặc năm diễn ra nếu repeat="once"
+ *   leap?: boolean,           // chỉ với âm lịch: sự kiện rơi vào tháng nhuận
+ *   repeat: "yearly"|"monthly"|"once",
+ *   remind: number[],         // nhắc trước bao nhiêu ngày, vd [7, 3, 1, 0]
+ *   note?, person?
+ * }
+ */
+
+export const EVENT_TYPES = {
+  gio: { label: "Ngày giỗ", icon: "🕯️" },
+  sinhnhat: { label: "Sinh nhật", icon: "🎂" },
+  cuoi: { label: "Kỷ niệm cưới", icon: "💍" },
+  le: { label: "Lễ / Tết", icon: "🏮" },
+  khac: { label: "Sự kiện khác", icon: "📌" },
+}
+
+export const DEFAULT_REMIND = [7, 3, 1, 0]
+
+/** "Hôm nay" theo giờ Việt Nam (không phụ thuộc múi giờ máy chạy). */
+export function todayVN(now = Date.now()) {
+  const d = new Date(now + 7 * 3600 * 1000)
+  return { day: d.getUTCDate(), month: d.getUTCMonth() + 1, year: d.getUTCFullYear() }
+}
+
+/** Ngày âm (d/m) trong năm âm y; ngày 30 ở tháng thiếu → lùi về 29; tháng nhuận không có → dùng tháng thường. */
+function lunarInYear(day, month, year, leap) {
+  let useLeap = !!leap && leapMonthOfYear(year) === month
+  const len = lunarMonthLength(month, year, useLeap)
+  if (!len) return null
+  const d = Math.min(day, len)
+  return lunar2solar(d, month, year, useLeap)
+}
+
+/**
+ * Lần xảy ra kế tiếp (tính cả hôm nay) kể từ ngày `from` (dương lịch {day,month,year}).
+ * @returns {{jd:number, solar:{day,month,year}, lunar:{day,month,year,leap}, daysLeft:number, nth:number|null} | null}
+ */
+export function nextOccurrence(ev, from = todayVN()) {
+  const fromJd = jdFromDate(from.day, from.month, from.year)
+  let jd = null
+
+  if (ev.calendar === "solar") {
+    if (ev.repeat === "once") {
+      if (!ev.year) return null
+      jd = jdFromDate(ev.day, ev.month, ev.year)
+    } else if (ev.repeat === "monthly") {
+      for (let i = 0; i < 3 && jd === null; i++) {
+        let m = from.month + i
+        let y = from.year
+        while (m > 12) { m -= 12; y++ }
+        const dim = daysInSolarMonth(m, y)
+        const cand = jdFromDate(Math.min(ev.day, dim), m, y)
+        if (cand >= fromJd) jd = cand
+      }
+    } else {
+      for (let y = from.year; y <= from.year + 8 && jd === null; y++) {
+        let d = ev.day
+        // 29/2 → năm không nhuận dùng 28/2
+        if (ev.month === 2 && d === 29 && daysInSolarMonth(2, y) === 28) d = 28
+        const cand = jdFromDate(d, ev.month, y)
+        if (cand >= fromJd) jd = cand
+      }
+    }
+  } else {
+    const fromLunar = solar2lunar(from.day, from.month, from.year)
+    if (ev.repeat === "once") {
+      if (!ev.year) return null
+      const s = lunar2solar(ev.day, ev.month, ev.year, !!ev.leap)
+      jd = s ? s.jd : null
+    } else if (ev.repeat === "monthly") {
+      // Mỗi tháng âm (kể cả tháng nhuận): duyệt từ đầu tháng âm hiện tại.
+      let startJd = fromJd - fromLunar.day + 1
+      for (let i = 0; i < 4 && jd === null; i++) {
+        const [d, m, y] = jdToDate(startJd)
+        const l = solar2lunar(d, m, y)
+        const len = lunarMonthLength(l.month, l.year, l.leap)
+        const cand = startJd + Math.min(ev.day, len) - 1
+        if (cand >= fromJd) jd = cand
+        startJd += len
+      }
+    } else {
+      for (let y = fromLunar.year - 1; y <= fromLunar.year + 3 && jd === null; y++) {
+        const s = lunarInYear(ev.day, ev.month, y, ev.leap)
+        if (s && s.jd >= fromJd) jd = s.jd
+      }
+    }
+  }
+
+  if (jd === null || jd < fromJd) return null
+  const [d, m, y] = jdToDate(jd)
+  const l = solar2lunar(d, m, y)
+  let nth = null
+  if (ev.year && ev.repeat === "yearly") {
+    nth = (ev.calendar === "solar" ? y : l.year) - ev.year
+    if (nth < 0) nth = null
+  }
+  return {
+    jd,
+    solar: { day: d, month: m, year: y },
+    lunar: { day: l.day, month: l.month, year: l.year, leap: l.leap },
+    daysLeft: jd - fromJd,
+    nth,
+  }
+}
+
+export function daysInSolarMonth(m, y) {
+  return [31, (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0 ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1]
+}
+
+/** Các sự kiện xảy ra đúng ngày jd (để vẽ lên lịch). */
+export function occursOn(ev, jd) {
+  const [d, m, y] = jdToDate(jd)
+  const occ = nextOccurrence(ev, { day: d, month: m, year: y })
+  return !!occ && occ.jd === jd
+}
+
+/** Câu mô tả cho thông báo / giao diện: "Hôm nay", "Ngày mai", "Còn 5 ngày". */
+export function countdownText(daysLeft) {
+  if (daysLeft === 0) return "Hôm nay"
+  if (daysLeft === 1) return "Ngày mai"
+  return `Còn ${daysLeft} ngày`
+}
+
+/** Tiêu đề hiển thị kèm số năm: "Giỗ ông nội (lần thứ 12)", "Sinh nhật Lan (30 tuổi)". */
+export function titleWithNth(ev, occ) {
+  if (!occ || occ.nth == null || occ.nth <= 0) return ev.title
+  if (ev.type === "sinhnhat") return `${ev.title} (${occ.nth} tuổi)`
+  if (ev.type === "gio") return `${ev.title} (giỗ lần thứ ${occ.nth})`
+  if (ev.type === "cuoi") return `${ev.title} (${occ.nth} năm)`
+  return ev.title
+}
+
+// ===================== Ngày lễ dựng sẵn =====================
+
+export const SOLAR_HOLIDAYS = [
+  [1, 1, "Tết Dương lịch"],
+  [14, 2, "Lễ Tình nhân"],
+  [27, 2, "Ngày Thầy thuốc Việt Nam"],
+  [8, 3, "Quốc tế Phụ nữ"],
+  [26, 3, "Thành lập Đoàn TNCS HCM"],
+  [30, 4, "Giải phóng miền Nam"],
+  [1, 5, "Quốc tế Lao động"],
+  [19, 5, "Ngày sinh Chủ tịch Hồ Chí Minh"],
+  [1, 6, "Quốc tế Thiếu nhi"],
+  [28, 6, "Ngày Gia đình Việt Nam"],
+  [27, 7, "Thương binh Liệt sĩ"],
+  [19, 8, "Cách mạng Tháng Tám"],
+  [2, 9, "Quốc khánh"],
+  [20, 10, "Phụ nữ Việt Nam"],
+  [20, 11, "Nhà giáo Việt Nam"],
+  [22, 12, "Thành lập QĐND Việt Nam"],
+  [24, 12, "Đêm Giáng sinh"],
+]
+
+export const LUNAR_HOLIDAYS = [
+  [1, 1, "Tết Nguyên Đán"],
+  [2, 1, "Mùng 2 Tết"],
+  [3, 1, "Mùng 3 Tết"],
+  [15, 1, "Tết Nguyên Tiêu (Rằm tháng Giêng)"],
+  [3, 3, "Tết Hàn thực"],
+  [10, 3, "Giỗ Tổ Hùng Vương"],
+  [15, 4, "Lễ Phật Đản"],
+  [5, 5, "Tết Đoan Ngọ"],
+  [15, 7, "Vu Lan (Rằm tháng Bảy)"],
+  [15, 8, "Tết Trung Thu"],
+  [9, 9, "Tết Trùng Cửu"],
+  [10, 10, "Tết Thường Tân"],
+  [15, 10, "Tết Hạ Nguyên"],
+  [23, 12, "Ông Công Ông Táo"],
+]
+
+/** Ngày lễ của một ngày (mảng tên). Giao thừa = ngày cuối tháng Chạp. */
+export function holidaysOn(d, m, y, lunar = solar2lunar(d, m, y)) {
+  const out = []
+  for (const [hd, hm, name] of SOLAR_HOLIDAYS) if (hd === d && hm === m) out.push(name)
+  if (!lunar.leap) {
+    for (const [hd, hm, name] of LUNAR_HOLIDAYS) if (hd === lunar.day && hm === lunar.month) out.push(name)
+    if (lunar.month === 12 && lunar.day === lunarMonthLength(12, lunar.year, false)) out.push("Giao thừa")
+  }
+  return out
+}
+
+/** Ngày lễ quan trọng dùng để nhắc tự động (khi gia đình bật "Nhắc ngày lễ"). */
+export const BUILTIN_REMINDERS = [
+  { id: "b-tet", title: "Tết Nguyên Đán", type: "le", calendar: "lunar", day: 1, month: 1, repeat: "yearly", remind: [14, 7, 1, 0] },
+  { id: "b-ram1", title: "Rằm tháng Giêng", type: "le", calendar: "lunar", day: 15, month: 1, repeat: "yearly", remind: [1, 0] },
+  { id: "b-hungvuong", title: "Giỗ Tổ Hùng Vương", type: "le", calendar: "lunar", day: 10, month: 3, repeat: "yearly", remind: [1, 0] },
+  { id: "b-doanngo", title: "Tết Đoan Ngọ", type: "le", calendar: "lunar", day: 5, month: 5, repeat: "yearly", remind: [1, 0] },
+  { id: "b-vulan", title: "Rằm tháng Bảy (Vu Lan)", type: "le", calendar: "lunar", day: 15, month: 7, repeat: "yearly", remind: [3, 0] },
+  { id: "b-trungthu", title: "Tết Trung Thu", type: "le", calendar: "lunar", day: 15, month: 8, repeat: "yearly", remind: [3, 0] },
+  { id: "b-ongtao", title: "Ông Công Ông Táo", type: "le", calendar: "lunar", day: 23, month: 12, repeat: "yearly", remind: [3, 0] },
+]
+
+export const MUNG1_RAM = [
+  { id: "b-mung1", title: "Mùng 1 (âm lịch)", type: "le", calendar: "lunar", day: 1, month: 0, repeat: "monthly", remind: [1, 0] },
+  { id: "b-ram", title: "Ngày Rằm (âm lịch)", type: "le", calendar: "lunar", day: 15, month: 0, repeat: "monthly", remind: [1, 0] },
+]
+
+/** Toàn bộ sự kiện cần xét nhắc của 1 gia đình (sự kiện riêng + dựng sẵn theo cài đặt). */
+export function allReminderEvents(events = [], settings = {}) {
+  const list = [...events]
+  if (settings.remindHolidays !== false) list.push(...BUILTIN_REMINDERS)
+  if (settings.remindMung1Ram) list.push(...MUNG1_RAM)
+  return list
+}
+
+/** Sự kiện sắp tới trong `days` ngày, đã sắp xếp. */
+export function upcoming(events, days = 60, from = todayVN()) {
+  const out = []
+  for (const ev of events) {
+    const occ = nextOccurrence(ev, from)
+    if (occ && occ.daysLeft <= days) out.push({ ev, occ })
+  }
+  out.sort((a, b) => a.occ.daysLeft - b.occ.daysLeft || a.ev.title.localeCompare(b.ev.title, "vi"))
+  return out
+}
+
+/** Những nhắc nhở đến hạn hôm nay (daysLeft nằm trong ev.remind). */
+export function dueReminders(events, from = todayVN()) {
+  const out = []
+  for (const ev of events) {
+    const occ = nextOccurrence(ev, from)
+    const remind = Array.isArray(ev.remind) ? ev.remind : DEFAULT_REMIND
+    if (occ && remind.includes(occ.daysLeft)) out.push({ ev, occ })
+  }
+  out.sort((a, b) => a.occ.daysLeft - b.occ.daysLeft)
+  return out
+}
+
+export function describeDate(ev) {
+  if (ev.calendar === "solar") {
+    if (ev.repeat === "monthly") return `Ngày ${ev.day} hằng tháng (dương lịch)`
+    return `${ev.day}/${ev.month}${ev.year && ev.repeat === "once" ? "/" + ev.year : ""} dương lịch`
+  }
+  if (ev.repeat === "monthly") return `Ngày ${ev.day} âm lịch hằng tháng`
+  const base = `${ev.day}/${ev.month}${ev.leap ? " (nhuận)" : ""} âm lịch`
+  return ev.repeat === "once" && ev.year ? `${base} năm ${canChiYear(ev.year)} (${ev.year})` : base
+}
