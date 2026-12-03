@@ -36,18 +36,23 @@ for (const file of files) {
   // Biểu tượng theo loại sự kiện: emoji ở đầu tiêu đề (mọi máy, kể cả iPhone) + ảnh icon (Android, máy tính).
   const kind = (ev) => (EVENT_TYPES[ev.type] ? ev.type : "khac")
   const emoji = (ev) => EVENT_TYPES[kind(ev)].icon
+  // Một máy có thể thuộc nhiều gia đình: tag riêng từng gia đình (không đè nhau), ghi rõ tên gia đình,
+  // bấm vào thông báo → mở đúng lịch gia đình đó (#/?fam=<id>).
+  const tag = `remind-${fam.familyId || ""}-${today.year}${today.month}${today.day}`
+  const hash = fam.familyId ? `#/?fam=${fam.familyId}` : "#/"
+  const famLine = fam.name ? `🏠 ${fam.name}` : ""
   let payload
   if (due.length === 1) {
     const l = line(due[0])
-    payload = { title: `${emoji(due[0].ev)} ${l.head}`, body: `${l.when}${due[0].ev.note ? "\n" + due[0].ev.note : ""}`, icon: `notify/${kind(due[0].ev)}.png`, tag: `remind-${today.year}${today.month}${today.day}`, hash: "#/" }
+    payload = { title: `${emoji(due[0].ev)} ${l.head}`, body: [famLine, l.when, due[0].ev.note || ""].filter(Boolean).join("\n"), icon: `notify/${kind(due[0].ev)}.png`, tag, hash }
   } else {
     const kinds = [...new Set(due.map((x) => kind(x.ev)))]
     payload = {
       title: `🔔 ${fam.name}: ${due.length} lời nhắc hôm nay`,
       body: due.map((x) => `${emoji(x.ev)} ${line(x).head}`).join("\n"),
       icon: kinds.length === 1 ? `notify/${kinds[0]}.png` : "notify/nhac.png",
-      tag: `remind-${today.year}${today.month}${today.day}`,
-      hash: "#/",
+      tag,
+      hash,
     }
   }
   const r = await sendToDevices(fam.devices, payload)

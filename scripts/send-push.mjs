@@ -57,7 +57,7 @@ const payload = {
   body: String(req.body || "").slice(0, 400),
   icon: "notify/thongbao.png",
   tag: `msg-${queue.id}`,
-  hash: "#/",
+  hash: target.familyId ? `#/?fam=${target.familyId}` : "#/",
 }
 const r = await sendToDevices(devices, payload, { exclude: req.excludeEndpoint })
 console.log(`Đã gửi ${r.sent} thông báo (${r.gone} thiết bị hết hạn, ${r.failed} lỗi).`)
