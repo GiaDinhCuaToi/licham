@@ -11,10 +11,12 @@ if (!box) {
 }
 const admin = await open(box)
 const title = process.env.ISSUE_TITLE || ""
+const isMsg = /tin nhắn/i.test(title)
 const kind = /đăng ký/i.test(title) ? "đăng ký tài khoản" : /mật khẩu/i.test(title) ? "đặt lại mật khẩu" : /mã/i.test(title) ? "đổi mã truy cập" : "hỗ trợ"
 const r = await sendToDevices(admin.devices, {
-  title: "📝 Có yêu cầu mới chờ duyệt",
-  body: `Có yêu cầu ${kind} mới — mở trang Quản trị để xem.`,
+  title: isMsg ? "✉️ Có tin nhắn mới gửi quản trị viên" : "📝 Có yêu cầu mới chờ duyệt",
+  body: isMsg ? "Có người nhắn tin cho bạn — mở trang Quản trị → Yêu cầu để đọc." : `Có yêu cầu ${kind} mới — mở trang Quản trị để xem.`,
+  icon: isMsg ? "notify/thongbao.png" : "notify/nhac.png",
   tag: "admin-request",
   hash: "#/quan-tri",
 })
