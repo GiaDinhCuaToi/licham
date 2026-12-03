@@ -1,8 +1,8 @@
 # Bản quyền © 2026 Lê Đình Quý (quyhhth@gmail.com). Mọi quyền được bảo lưu.
 name: Nhắc lịch hằng ngày
 
-# Mỗi sáng ~7h20 giờ Việt Nam: tính các sự kiện (âm/dương lịch) đến hạn nhắc của từng gia đình và gửi
-# thông báo đẩy. Dữ liệu gia đình trong data/server/ đã niêm phong — chỉ Action này mở được nhờ
+# Chạy MỖI GIỜ: gia đình nào tới giờ nhắc do chủ hộ chọn (mặc định 7h sáng giờ Việt Nam) mà hôm nay chưa gửi thì
+# tính các sự kiện (âm/dương lịch) đến hạn và gửi thông báo đẩy; sổ data/server/remind-sent.json ghi nhà nào đã gửi. Dữ liệu gia đình trong data/server/ đã niêm phong — chỉ Action này mở được nhờ
 # secret SERVER_PRIVATE_KEY. Cần thêm secret VAPID_PRIVATE_KEY (xem trang Quản trị → Hệ thống).
 #
 # GitHub tự TẮT workflow chạy theo lịch ở kho công khai sau 60 ngày không có commit. Bước cuối gọi
@@ -12,11 +12,11 @@ name: Nhắc lịch hằng ngày
 
 on:
   schedule:
-    - cron: "23 0 * * *"
+    - cron: "13 * * * *"
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   actions: write
 
 concurrency:
@@ -36,6 +36,21 @@ jobs:
         env:
           SERVER_PRIVATE_KEY: ${{ secrets.SERVER_PRIVATE_KEY }}
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+      - name: Lưu sổ "đã gửi hôm nay"
+        run: |
+          git diff --quiet -- data/server/remind-sent.json 2>/dev/null && [ -z "$(git status --porcelain data/server/remind-sent.json)" ] && { echo "Sổ không đổi."; exit 0; }
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          cp data/server/remind-sent.json /tmp/remind-sent.json
+          for i in 1 2 3 4 5; do
+            git fetch --quiet origin main && git reset --quiet --hard origin/main
+            cp /tmp/remind-sent.json data/server/remind-sent.json
+            git add data/server/remind-sent.json
+            git diff --cached --quiet && exit 0
+            git commit -q -m "Nhắc lịch: ghi sổ đã gửi" && git push -q origin HEAD:main && exit 0
+            sleep $((i * 3))
+          done
+          exit 1
       - name: Giữ workflow luôn bật
         if: always()
         env:

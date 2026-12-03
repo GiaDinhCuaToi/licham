@@ -8,11 +8,23 @@ import { setup, listFamilyFiles, readJson, sendToDevices } from "./push-common.m
 import { allReminderEvents, dueReminders, todayVN, countdownText, titleWithNth, EVENT_TYPES, isMuted } from "./shared/events.js"
 import { THU } from "./shared/amlich.js"
 
+import { writeFile } from "node:fs/promises"
+
 const { open } = await setup()
 const today = todayVN()
 const files = await listFamilyFiles()
 let families = 0
 let total = { sent: 0, gone: 0, failed: 0 }
+
+// Giờ gửi do chủ hộ chọn (settings.remindHour, mặc định 7). Workflow chạy MỖI GIỜ; gia đình nào đã tới giờ mà hôm nay
+// chưa gửi thì gửi, rồi ghi vào sổ data/server/remind-sent.json { familyId: "Y-M-D" } (workflow commit lại).
+// Lịch chạy của GitHub hay trễ → tới muộn vẫn gửi (không bỏ sót), đã gửi rồi thì thôi (không gửi trùng).
+const LEDGER = "data/server/remind-sent.json"
+const vnHour = (new Date().getUTCHours() + 7) % 24
+const dayKey = `${today.year}-${today.month}-${today.day}`
+const ledgerOld = await readJson(LEDGER, null)
+const ledger = { ...(ledgerOld || {}) }
+const hourOf = (fam) => Math.min(22, Math.max(5, Number(fam.settings?.remindHour) || 7))
 
 for (const file of files) {
   let fam
@@ -22,6 +34,11 @@ for (const file of files) {
     console.log(`::warning::Không mở được ${file} (khóa SERVER_PRIVATE_KEY không khớp?)`)
     continue
   }
+  const fid = fam.familyId || file
+  if (vnHour < hourOf(fam) || ledger[fid] === dayKey) continue
+  ledger[fid] = dayKey
+  // Lần đầu có sổ (vừa chuyển từ "7h cố định" sang chạy mỗi giờ): hôm nay đã gửi lúc 7h theo cách cũ → chỉ ghi sổ.
+  if (!ledgerOld && hourOf(fam) <= 7 && vnHour > 7) continue
   if (!fam.devices?.length) continue
   const dueAll = dueReminders(allReminderEvents(fam.events || [], fam.settings || {}), today)
   if (!dueAll.length) continue
@@ -73,7 +90,15 @@ function buildPayload(fam, due) {
       hash,
     }
   }
+  // id các sự kiện (lễ có sẵn bỏ qua) → bấm thông báo, trang hiện nội dung kèm nút mở chi tiết từng sự kiện
+  payload.ev = due.map((x) => x.ev.id).filter((id) => !/^(b|s)-/.test(id)).slice(0, 10)
   return payload
 }
 
-console.log(`Ngày ${today.day}/${today.month}/${today.year}: ${files.length} gia đình, ${families} gia đình có nhắc. Đã gửi ${total.sent} thông báo (${total.gone} thiết bị hết hạn, ${total.failed} lỗi).`)
+// bỏ dòng của gia đình đã xóa
+const alive = new Set()
+for (const f of files) { try { alive.add((await open(await readJson(f))).familyId || f) } catch {} }
+for (const k of Object.keys(ledger)) if (!alive.has(k)) delete ledger[k]
+if (JSON.stringify(ledger) !== JSON.stringify(ledgerOld || {})) await writeFile(LEDGER, JSON.stringify(ledger, null, 1) + "\n")
+
+console.log(`Ngày ${today.day}/${today.month}/${today.year} ${vnHour}h: ${files.length} gia đình, ${families} gia đình có nhắc. Đã gửi ${total.sent} thông báo (${total.gone} thiết bị hết hạn, ${total.failed} lỗi).`)

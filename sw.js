@@ -33,14 +33,19 @@ self.addEventListener("push", (event) => {
       badge: "icon-192.png",
       tag: data.tag || undefined,
       renotify: !!data.tag,
-      data: { hash: data.hash || "#/" },
+      // giữ lại nội dung để bấm vào thông báo thì trang hiện đầy đủ (điện thoại thường cắt bớt chữ)
+      data: { hash: data.hash || "#/", title, body: data.body || "", ev: Array.isArray(data.ev) ? data.ev.slice(0, 10) : [] },
     })
   )
 })
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close()
-  const hash = event.notification.data?.hash || "#/"
+  const d = event.notification.data || {}
+  let hash = d.hash || "#/"
+  // tb = nội dung thông báo → trang mở hộp "Thông báo" hiện đầy đủ, kèm nút xem chi tiết sự kiện
+  const tb = encodeURIComponent(JSON.stringify({ t: d.title || event.notification.title || "", b: (d.body || event.notification.body || "").slice(0, 1500), e: d.ev || [] }))
+  hash += (hash.includes("?") ? "&" : "?") + "tb=" + tb
   const url = new URL(self.registration.scope)
   url.hash = hash
   event.waitUntil(
