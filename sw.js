@@ -5,6 +5,18 @@
 self.addEventListener("install", () => self.skipWaiting())
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()))
 
+// Mở trang (điều hướng): luôn lấy bản mới từ mạng; mất mạng thì hiện trang báo nhẹ nhàng thay vì lỗi trình duyệt.
+// (Chrome trên Android cũng cần service worker có xử lý tải trang thì mới cho hiện nút "Cài ứng dụng".)
+// Không lưu đệm gì — dữ liệu gia đình và bản dựng luôn là bản mới nhất.
+const OFFLINE = `<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lịch Âm — mất mạng</title><body style="font-family:system-ui,sans-serif;background:#faf6ef;color:#3b2a20;display:grid;place-items:center;min-height:100vh;margin:0;text-align:center;padding:24px">
+<div><div style="font-size:48px">📶</div><h2>Chưa có kết nối mạng</h2><p>Lịch cần mạng để tải dữ liệu gia đình (đã mã hóa).<br>Kiểm tra Wi-Fi / 4G rồi thử lại.</p>
+<button onclick="location.reload()" style="font-size:16px;padding:10px 22px;border:0;border-radius:12px;background:#b3261e;color:#fff">Thử lại</button></div></body></html>`
+self.addEventListener("fetch", (event) => {
+  if (event.request.mode !== "navigate") return
+  event.respondWith(fetch(event.request).catch(() => new Response(OFFLINE, { headers: { "Content-Type": "text/html; charset=utf-8" } })))
+})
+
 self.addEventListener("push", (event) => {
   let data = {}
   try {
