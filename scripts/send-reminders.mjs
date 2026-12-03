@@ -1,3 +1,4 @@
+// Bản quyền © 2026 Lê Đình Quý (quyhhth@gmail.com). Mọi quyền được bảo lưu.
 // Mỗi sáng (xem .github/workflows/send-reminders.yml): với từng gia đình, tính các sự kiện đến hạn
 // nhắc hôm nay ("còn N ngày nữa") theo ÂM LỊCH VIỆT NAM (múi giờ +7) rồi gửi thông báo đẩy tới mọi
 // thiết bị đã bật thông báo của gia đình đó.

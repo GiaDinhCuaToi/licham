@@ -1,3 +1,4 @@
+// Bản quyền © 2026 Lê Đình Quý (quyhhth@gmail.com). Mọi quyền được bảo lưu.
 // Báo cho quản trị viên ngay khi có yêu cầu đăng ký / quên mật khẩu / đổi mã mới (Issue mới có tiêu
 // đề bắt đầu bằng [LICHAM]). Nội dung yêu cầu đã niêm phong cho admin nên ở đây chỉ báo chung chung.
 import { setup, readJson, sendToDevices } from "./push-common.mjs"

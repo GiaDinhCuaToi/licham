@@ -1,3 +1,4 @@
+// Bản quyền © 2026 Lê Đình Quý (quyhhth@gmail.com). Mọi quyền được bảo lưu.
 // Tiện ích dùng chung cho các script gửi thông báo (chạy trong GitHub Actions, Node 20+).
 // Dữ liệu trong data/server/*.enc.json được NIÊM PHONG bằng khóa công khai của Action (xem
 // src/shared/crypto.js: sealTo/openSealed) — chỉ mở được bằng secret SERVER_PRIVATE_KEY.

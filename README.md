@@ -9,3 +9,7 @@ Repo này là bản **đã build** + dữ liệu. Mọi thứ trong `data/` đ�
 - `data/` — do chính trang web ghi lúc chạy, **đừng sửa tay**.
 - `.github/workflows/` + `scripts/` — gửi thông báo nhắc lịch mỗi sáng, báo admin khi có đăng ký mới. Cần 2 secret `SERVER_PRIVATE_KEY`, `VAPID_PRIVATE_KEY` (xem trang Quản trị → Hệ thống).
 - Mã nguồn ở repo riêng `Sourcecode.licham.family` — sửa bên đó, lần deploy sau sẽ ghi đè các file ở đây (trừ `data/`).
+
+---
+
+Bản quyền © 2026 Lê Đình Quý (quyhhth@gmail.com). Mọi quyền được bảo lưu.

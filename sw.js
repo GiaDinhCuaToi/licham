@@ -1,3 +1,4 @@
+// Bản quyền © 2026 Lê Đình Quý (quyhhth@gmail.com). Mọi quyền được bảo lưu.
 // Service worker: nhận thông báo đẩy (Web Push) và mở trang khi bấm vào thông báo.
 // Nội dung thông báo được mã hóa đầu-cuối theo chuẩn Web Push — dịch vụ đẩy của Google/Apple/Mozilla
 // chỉ chuyển tiếp, không đọc được.

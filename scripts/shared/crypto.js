@@ -1,3 +1,4 @@
+// Bản quyền © 2026 Lê Đình Quý (quyhhth@gmail.com). Mọi quyền được bảo lưu.
 // Mã hóa dùng chung (trình duyệt + Node 20 trong GitHub Action) — chỉ dùng WebCrypto chuẩn.
 //
 //  - Mật khẩu → khóa: PBKDF2-SHA256, 600.000 vòng (khuyến nghị OWASP 2023), muối ngẫu nhiên 16 byte.
@@ -51,6 +52,15 @@ export async function aesEncrypt(rawKey, obj) {
   const iv = randomBytes(12)
   const ct = await subtle.encrypt({ name: "AES-GCM", iv }, await aesKey(rawKey, ["encrypt"]), enc.encode(JSON.stringify(obj)))
   return { v: 1, alg: "A256GCM", iv: b64(iv), ct: b64(new Uint8Array(ct)) }
+}
+/** Mã hóa dữ liệu nhị phân (ảnh). */
+export async function aesEncryptBytes(rawKey, bytes) {
+  const iv = randomBytes(12)
+  const ct = await subtle.encrypt({ name: "AES-GCM", iv }, await aesKey(rawKey, ["encrypt"]), bytes)
+  return { v: 1, alg: "A256GCM", bin: 1, iv: b64(iv), ct: b64(new Uint8Array(ct)) }
+}
+export async function aesDecryptBytes(rawKey, box) {
+  return new Uint8Array(await subtle.decrypt({ name: "AES-GCM", iv: unb64(box.iv) }, await aesKey(rawKey, ["decrypt"]), unb64(box.ct)))
 }
 export async function aesDecrypt(rawKey, box) {
   const pt = await subtle.decrypt({ name: "AES-GCM", iv: unb64(box.iv) }, await aesKey(rawKey, ["decrypt"]), unb64(box.ct))

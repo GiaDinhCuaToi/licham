@@ -1,3 +1,4 @@
+// Bản quyền © 2026 Lê Đình Quý (quyhhth@gmail.com). Mọi quyền được bảo lưu.
 // Tính lần xảy ra kế tiếp của sự kiện (âm lịch / dương lịch) và số ngày còn lại.
 // Dùng chung cho trình duyệt và GitHub Action nhắc lịch (scripts/send-reminders.mjs).
 import {
@@ -19,7 +20,9 @@ import {
  *   leap?: boolean,           // chỉ với âm lịch: sự kiện rơi vào tháng nhuận
  *   repeat: "yearly"|"monthly"|"once",
  *   remind: number[],         // nhắc trước bao nhiêu ngày, vd [7, 3, 1, 0]
- *   note?, person?
+ *   note?,                    // ghi chú ngắn (hiện trong danh sách)
+ *   detail?, location?, contact?,  // thông tin thêm (hiện khi "Xem chi tiết")
+ *   photos?: [{ id, w, h, size, at, by }]  // ảnh mã hóa: data/families/<fid>/photos/<id>.enc.json
  * }
  */
 
@@ -208,6 +211,23 @@ export const BUILTIN_REMINDERS = [
   { id: "b-ongtao", title: "Ông Công Ông Táo", type: "le", calendar: "lunar", day: 23, month: 12, repeat: "yearly", remind: [3, 0] },
 ]
 
+/** Ngày lễ dương lịch dựng sẵn để nhắc (khi bật "Nhắc ngày lễ dương lịch"). */
+export const BUILTIN_SOLAR_REMINDERS = [
+  { id: "s-tetduong", title: "Tết Dương lịch", type: "le", calendar: "solar", day: 1, month: 1, repeat: "yearly", remind: [1, 0] },
+  { id: "s-phunu", title: "Quốc tế Phụ nữ 8/3", type: "le", calendar: "solar", day: 8, month: 3, repeat: "yearly", remind: [1, 0] },
+  { id: "s-3004", title: "Giải phóng miền Nam 30/4", type: "le", calendar: "solar", day: 30, month: 4, repeat: "yearly", remind: [1, 0] },
+  { id: "s-0105", title: "Quốc tế Lao động 1/5", type: "le", calendar: "solar", day: 1, month: 5, repeat: "yearly", remind: [0] },
+  { id: "s-thieunhi", title: "Quốc tế Thiếu nhi 1/6", type: "le", calendar: "solar", day: 1, month: 6, repeat: "yearly", remind: [1, 0] },
+  { id: "s-giadinh", title: "Ngày Gia đình Việt Nam 28/6", type: "le", calendar: "solar", day: 28, month: 6, repeat: "yearly", remind: [0] },
+  { id: "s-quockhanh", title: "Quốc khánh 2/9", type: "le", calendar: "solar", day: 2, month: 9, repeat: "yearly", remind: [1, 0] },
+  { id: "s-2010", title: "Ngày Phụ nữ Việt Nam 20/10", type: "le", calendar: "solar", day: 20, month: 10, repeat: "yearly", remind: [1, 0] },
+  { id: "s-2011", title: "Ngày Nhà giáo Việt Nam 20/11", type: "le", calendar: "solar", day: 20, month: 11, repeat: "yearly", remind: [1, 0] },
+  { id: "s-noel", title: "Giáng sinh", type: "le", calendar: "solar", day: 24, month: 12, repeat: "yearly", remind: [1, 0] },
+]
+
+/** Sự kiện dựng sẵn (không sửa/xóa được). */
+export const isBuiltin = (ev) => /^(b|s)-/.test(ev?.id || "")
+
 export const MUNG1_RAM = [
   { id: "b-mung1", title: "Mùng 1 (âm lịch)", type: "le", calendar: "lunar", day: 1, month: 0, repeat: "monthly", remind: [1, 0] },
   { id: "b-ram", title: "Ngày Rằm (âm lịch)", type: "le", calendar: "lunar", day: 15, month: 0, repeat: "monthly", remind: [1, 0] },
@@ -217,6 +237,7 @@ export const MUNG1_RAM = [
 export function allReminderEvents(events = [], settings = {}) {
   const list = [...events]
   if (settings.remindHolidays !== false) list.push(...BUILTIN_REMINDERS)
+  if (settings.remindSolarHolidays !== false) list.push(...BUILTIN_SOLAR_REMINDERS)
   if (settings.remindMung1Ram) list.push(...MUNG1_RAM)
   return list
 }
@@ -250,6 +271,6 @@ export function describeDate(ev) {
     return `${ev.day}/${ev.month}${ev.year && ev.repeat === "once" ? "/" + ev.year : ""} dương lịch`
   }
   if (ev.repeat === "monthly") return `Ngày ${ev.day} âm lịch hằng tháng`
-  const base = `${ev.day}/${ev.month}${ev.leap ? " (nhuận)" : ""} âm lịch`
+  const base = `${ev.day}/${ev.month} âm lịch${ev.leap ? ` (tháng ${ev.month} thứ hai — tháng nhuận)` : ""}`
   return ev.repeat === "once" && ev.year ? `${base} năm ${canChiYear(ev.year)} (${ev.year})` : base
 }
