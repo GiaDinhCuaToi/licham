@@ -5,7 +5,7 @@
 //
 // Log chỉ in số lượng — không in tên sự kiện / tên gia đình (log của repo công khai ai cũng xem được).
 import { setup, listFamilyFiles, readJson, sendToDevices } from "./push-common.mjs"
-import { allReminderEvents, dueReminders, todayVN, countdownText, titleWithNth, EVENT_TYPES } from "./shared/events.js"
+import { allReminderEvents, dueReminders, todayVN, countdownText, titleWithNth, EVENT_TYPES, isMuted } from "./shared/events.js"
 import { THU } from "./shared/amlich.js"
 
 const { open } = await setup()
@@ -23,9 +23,27 @@ for (const file of files) {
     continue
   }
   if (!fam.devices?.length) continue
-  const due = dueReminders(allReminderEvents(fam.events || [], fam.settings || {}), today)
-  if (!due.length) continue
+  const dueAll = dueReminders(allReminderEvents(fam.events || [], fam.settings || {}), today)
+  if (!dueAll.length) continue
   families++
+  // Lọc riêng từng người (fam.mute[username]): máy của ai chỉ nhận nhắc sự kiện người đó còn theo dõi.
+  const groups = new Map()
+  for (const d of fam.devices) {
+    const due = dueAll.filter((x) => !isMuted(x.ev, fam.mute?.[d.username]))
+    if (!due.length) continue
+    const k = due.map((x) => x.ev.id).join("|")
+    if (!groups.has(k)) groups.set(k, { due, devices: [] })
+    groups.get(k).devices.push(d)
+  }
+  for (const { due, devices } of groups.values()) {
+    const r = await sendToDevices(devices, buildPayload(fam, due))
+    total.sent += r.sent
+    total.gone += r.gone
+    total.failed += r.failed
+  }
+}
+
+function buildPayload(fam, due) {
 
   const line = ({ ev, occ }) => {
     const wd = THU[(occ.jd + 1) % 7]
@@ -55,10 +73,7 @@ for (const file of files) {
       hash,
     }
   }
-  const r = await sendToDevices(fam.devices, payload)
-  total.sent += r.sent
-  total.gone += r.gone
-  total.failed += r.failed
+  return payload
 }
 
 console.log(`Ngày ${today.day}/${today.month}/${today.year}: ${files.length} gia đình, ${families} gia đình có nhắc. Đã gửi ${total.sent} thông báo (${total.gone} thiết bị hết hạn, ${total.failed} lỗi).`)

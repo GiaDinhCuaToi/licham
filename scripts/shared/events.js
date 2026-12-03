@@ -36,6 +36,16 @@ export const EVENT_TYPES = {
 
 export const DEFAULT_REMIND = [7, 3, 1, 0]
 
+/**
+ * Lọc riêng từng người: mute = { events: [id…], types: [loại…] } của một thành viên (data.mute[username]).
+ * Sự kiện bị lọc thì người đó không thấy trên lịch (trừ khi bật "hiện cả sự kiện đã ẩn") và không nhận nhắc.
+ * Lễ Tết có sẵn có loại "le" (ẩn cả nhóm) hoặc id riêng.
+ */
+export function isMuted(ev, mute) {
+  if (!mute || !ev) return false
+  return !!(mute.events?.includes(ev.id) || mute.types?.includes(EVENT_TYPES[ev.type] ? ev.type : "khac"))
+}
+
 /** "Hôm nay" theo giờ Việt Nam (không phụ thuộc múi giờ máy chạy). */
 export function todayVN(now = Date.now()) {
   const d = new Date(now + 7 * 3600 * 1000)
