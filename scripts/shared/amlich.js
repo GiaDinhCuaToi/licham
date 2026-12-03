@@ -292,6 +292,38 @@ export function gioTrongNgay(jd) {
  * Trả về {jd, gio (12 giờ của ngày đó), cur (giờ hiện tại), next (giờ kế), nextGood (giờ hoàng đạo kế tiếp),
  *         minutesLeft (phút còn lại của giờ hiện tại), minutesToNextGood}.
  */
+// ===================== Ngày hoàng đạo / hắc đạo, 12 Trực =====================
+// Theo phép trạch cát cổ (Hiệp Kỷ Biện Phương Thư, Ngọc Hạp Thông Thư): THÁNG tính theo TIẾT KHÍ chứ không
+// theo số tháng âm lịch — tháng Dần bắt đầu từ ngày Lập xuân, tháng Mão từ Kinh trập, … tháng Sửu từ Tiểu hàn.
+// Nhiều trang lịch phổ thông lấy luôn số tháng âm lịch, nên vài ngày ở đầu/cuối tháng có thể lệch với họ.
+
+/** Chi của tháng tiết khí chứa ngày jd (2 = Dần … 1 = Sửu). */
+export function chiThangTiet(jd, tz = TZ) {
+  const t = solarTermIndex(jd, tz) // 0 = Xuân phân, 21 = Lập xuân
+  return (Math.floor(((t - 21 + 24) % 24) / 2) + 2) % 12
+}
+
+/** 12 Trực. Kiến = ngày có chi trùng chi tháng (tiết); ngày giao tiết lặp lại trực của hôm trước. */
+export const TRUC = [
+  ["Kiến", 0], ["Trừ", 1], ["Mãn", 1], ["Bình", 0], ["Định", 1], ["Chấp", 0],
+  ["Phá", -1], ["Nguy", -1], ["Thành", 1], ["Thu", 0], ["Khai", 1], ["Bế", -1],
+] // 1 = tốt, 0 = bình thường, -1 = xấu (theo lệ thường; mỗi trực còn tùy việc)
+
+/**
+ * Ngày jd là hoàng đạo hay hắc đạo, thần nào trực ngày, trực gì, xung tuổi nào.
+ * Thanh Long trực ngày: tháng Dần/Thân → ngày Tý, Mão/Dậu → Dần, Thìn/Tuất → Thìn, Tỵ/Hợi → Ngọ,
+ * Ngọ/Tý → Thân, Mùi/Sửu → Tuất; rồi đi thuận theo thứ tự 12 thần (giống giờ hoàng đạo).
+ */
+export function ngayHoangDao(jd, tz = TZ) {
+  const mc = chiThangTiet(jd, tz)
+  const dc = (jd + 1) % 12
+  const start = (2 * ((mc - 2 + 12) % 6)) % 12
+  const [than, good] = THAN_GIO[(dc - start + 12) % 12]
+  const [truc, trucTot] = TRUC[(dc - mc + 12) % 12]
+  const xung = (dc + 6) % 12
+  return { than, good, thangChi: CHI[mc], truc, trucTot, xungChi: CHI[xung], xungGiap: CON_GIAP[xung] }
+}
+
 export function gioHienTai(ms = Date.now(), tz = TZ) {
   const t = new Date(ms + tz * 3600000)
   const d = t.getUTCDate(), m = t.getUTCMonth() + 1, y = t.getUTCFullYear()
@@ -327,6 +359,7 @@ export function dayInfo(dd, mm, yy) {
     solarTerm: solarTerm(jd),
     solarTermStart: isSolarTermStart(jd),
     gioHoangDao: gioHoangDao(jd),
+    ngay: ngayHoangDao(jd),
     monthLength: lunarMonthLength(l.month, l.year, l.leap),
   }
 }
