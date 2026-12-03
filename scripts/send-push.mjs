@@ -34,6 +34,7 @@ const devices = req.target.type === "endpoint" ? (target.devices || []).filter((
 const payload = {
   title: String(req.title || "Lịch Âm Dương Gia Đình").slice(0, 120),
   body: String(req.body || "").slice(0, 400),
+  icon: "notify/thongbao.png",
   tag: `msg-${queue.id}`,
   hash: "#/",
 }

@@ -5,7 +5,7 @@
 //
 // Log chỉ in số lượng — không in tên sự kiện / tên gia đình (log của repo công khai ai cũng xem được).
 import { setup, listFamilyFiles, readJson, sendToDevices } from "./push-common.mjs"
-import { allReminderEvents, dueReminders, todayVN, countdownText, titleWithNth } from "./shared/events.js"
+import { allReminderEvents, dueReminders, todayVN, countdownText, titleWithNth, EVENT_TYPES } from "./shared/events.js"
 import { THU } from "./shared/amlich.js"
 
 const { open } = await setup()
@@ -33,14 +33,19 @@ for (const file of files) {
     return { head: `${countdownText(occ.daysLeft)}: ${titleWithNth(ev, occ)}`, when: `${wd}, ${occ.solar.day}/${occ.solar.month}/${occ.solar.year} (${lunar})` }
   }
 
+  // Biểu tượng theo loại sự kiện: emoji ở đầu tiêu đề (mọi máy, kể cả iPhone) + ảnh icon (Android, máy tính).
+  const kind = (ev) => (EVENT_TYPES[ev.type] ? ev.type : "khac")
+  const emoji = (ev) => EVENT_TYPES[kind(ev)].icon
   let payload
   if (due.length === 1) {
     const l = line(due[0])
-    payload = { title: `🔔 ${l.head}`, body: `${l.when}${due[0].ev.note ? "\n" + due[0].ev.note : ""}`, tag: `remind-${today.year}${today.month}${today.day}`, hash: "#/" }
+    payload = { title: `${emoji(due[0].ev)} ${l.head}`, body: `${l.when}${due[0].ev.note ? "\n" + due[0].ev.note : ""}`, icon: `notify/${kind(due[0].ev)}.png`, tag: `remind-${today.year}${today.month}${today.day}`, hash: "#/" }
   } else {
+    const kinds = [...new Set(due.map((x) => kind(x.ev)))]
     payload = {
       title: `🔔 ${fam.name}: ${due.length} lời nhắc hôm nay`,
-      body: due.map((x) => line(x).head).join("\n"),
+      body: due.map((x) => `${emoji(x.ev)} ${line(x).head}`).join("\n"),
+      icon: kinds.length === 1 ? `notify/${kinds[0]}.png` : "notify/nhac.png",
       tag: `remind-${today.year}${today.month}${today.day}`,
       hash: "#/",
     }

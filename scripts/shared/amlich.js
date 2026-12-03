@@ -264,6 +264,51 @@ export function gioHoangDao(jd) {
   return out
 }
 
+/** 12 vị thần trực giờ, theo thứ tự; true = hoàng đạo (giờ tốt), false = hắc đạo. */
+export const THAN_GIO = [
+  ["Thanh Long", true], ["Minh Đường", true], ["Thiên Hình", false], ["Chu Tước", false],
+  ["Kim Quỹ", true], ["Bảo Quang", true], ["Bạch Hổ", false], ["Ngọc Đường", true],
+  ["Thiên Lao", false], ["Nguyên Vũ", false], ["Tư Mệnh", true], ["Câu Trận", false],
+]
+
+/**
+ * Cả 12 giờ (canh) của ngày jd: giờ Tý (23h hôm trước – 1h), Sửu (1–3h)… Hợi (21–23h).
+ * Thần trực giờ: Thanh Long khởi ở giờ Thân (ngày Tý/Ngọ), Tuất (Sửu/Mùi), Tý (Dần/Thân),
+ * Dần (Mão/Dậu), Thìn (Thìn/Tuất), Ngọ (Tỵ/Hợi) rồi đi thuận — cho đúng 6 giờ hoàng đạo như bảng GIO_HD.
+ */
+export function gioTrongNgay(jd) {
+  const c = (jd + 1) % 12
+  const start = (8 + 2 * (c % 6)) % 12
+  const canTy = ((jd - 1) * 2) % 10
+  return CHI.map((chi, i) => {
+    const [than, good] = THAN_GIO[(i - start + 12) % 12]
+    return { i, chi, can: CAN[(canTy + i) % 10], from: (i * 2 + 23) % 24, to: (i * 2 + 1) % 24, than, good }
+  })
+}
+
+/**
+ * Đang ở giờ nào lúc `ms` (mặc định bây giờ), theo giờ Việt Nam (UTC+7), không phụ thuộc múi giờ của máy.
+ * Từ 23h đã sang giờ Tý — tính là giờ đầu tiên của NGÀY HÔM SAU (theo lệ cổ truyền ngày mới bắt đầu từ giờ Tý).
+ * Trả về {jd, gio (12 giờ của ngày đó), cur (giờ hiện tại), next (giờ kế), nextGood (giờ hoàng đạo kế tiếp),
+ *         minutesLeft (phút còn lại của giờ hiện tại), minutesToNextGood}.
+ */
+export function gioHienTai(ms = Date.now(), tz = TZ) {
+  const t = new Date(ms + tz * 3600000)
+  const d = t.getUTCDate(), m = t.getUTCMonth() + 1, y = t.getUTCFullYear()
+  const h = t.getUTCHours(), min = t.getUTCMinutes()
+  let jd = jdFromDate(d, m, y)
+  if (h >= 23) jd++
+  const idx = Math.floor(((h + 1) % 24) / 2)
+  const sinceStart = (((h + 1) % 24) % 2) * 60 + min // phút đã qua trong giờ hiện tại (mỗi giờ = 120 phút)
+  const gio = gioTrongNgay(jd)
+  const cur = gio[idx]
+  const minutesLeft = 120 - sinceStart
+  const at = (k) => (k < 12 ? gio[k] : gioTrongNgay(jd + 1)[k - 12])
+  let k = idx + 1
+  while (!at(k).good) k++
+  return { jd, gio, cur, next: at(idx + 1), nextGood: at(k), minutesLeft, minutesToNextGood: minutesLeft + (k - idx - 1) * 120 }
+}
+
 /** Thông tin đầy đủ của một ngày dương lịch. */
 export function dayInfo(dd, mm, yy) {
   const l = solar2lunar(dd, mm, yy)
