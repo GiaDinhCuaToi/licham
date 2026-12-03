@@ -24,6 +24,12 @@
       })()
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <script>
+      // iPhone/iPad tự phóng to khi bấm vào ô nhập rồi giữ nguyên độ phóng sau khi đăng nhập → trang trông "rộng ra".
+      // Trên iOS, maximum-scale=1 chỉ chặn việc TỰ phóng (người dùng vẫn chụm 2 ngón phóng to được). Không áp cho Android.
+      if (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1))
+        document.querySelector('meta[name="viewport"]').setAttribute("content", "width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover")
+    </script>
     <title>Lịch Âm Dương Gia Đình</title>
     <meta name="description" content="Lịch âm dương chuẩn Việt Nam (múi giờ +7), nhắc ngày giỗ, sinh nhật, lễ Tết cho cả nhà." />
     <meta name="theme-color" content="#b3261e" />
@@ -36,8 +42,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Noto+Serif:wght@600;700&display=swap" rel="stylesheet" />
-    <script type="module" crossorigin src="./assets/index-CIb5G_eL.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-CVoYHTlZ.css">
+    <script type="module" crossorigin src="./assets/index-TLz3iLNU.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-CiQDw2gi.css">
   </head>
   <body>
     <div id="app"><div id="boot-msg" style="min-height:100vh;display:grid;place-items:center;font-family:system-ui,sans-serif;color:#7a6455;background:#faf6ef;text-align:center;padding:24px">Đang tải lịch…</div></div>
