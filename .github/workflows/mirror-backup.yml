@@ -1,0 +1,35 @@
+# Bản quyền © 2026 Lê Đình Quý. Mọi quyền được bảo lưu.
+name: Sao lưu sang nơi thứ hai
+
+# Chép repo này (dữ liệu đã mã hóa) + nhánh ảnh "anh" + các kho ảnh thêm sang 1 dịch vụ git khác (Codeberg,
+# GitLab…) sau MỖI lần có dữ liệu mới — phòng khi GitHub khóa tài khoản, đổi luật hay ngừng dịch vụ.
+# Cần 3 secret MIRROR_URL, MIRROR_USER, MIRROR_TOKEN (Settings → Secrets and variables → Actions); chưa có thì
+# chỉ in lời nhắc, không báo lỗi. Hướng dẫn: trang Quản trị → 💾 Dung lượng & sao lưu.
+# Không chạy theo lịch: GitHub tự tắt workflow có lịch ở repo công khai sau 60 ngày không hoạt động.
+# File này được deploy từ repo nguồn Sourcecode.licham.family (thư mục deploy-root/) — sửa bên đó.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mirror-backup
+  cancel-in-progress: true
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Chép sang nơi sao lưu
+        env:
+          MIRROR_URL: ${{ secrets.MIRROR_URL }}
+          MIRROR_USER: ${{ secrets.MIRROR_USER }}
+          MIRROR_TOKEN: ${{ secrets.MIRROR_TOKEN }}
+        run: bash scripts/mirror-backup.sh "${GITHUB_REF_NAME}"
