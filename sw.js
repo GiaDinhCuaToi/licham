@@ -35,8 +35,37 @@ self.addEventListener("push", (event) => {
       renotify: !!data.tag,
       // giữ lại nội dung để bấm vào thông báo thì trang hiện đầy đủ (điện thoại thường cắt bớt chữ)
       data: { hash: data.hash || "#/", title, body: data.body || "", ev: Array.isArray(data.ev) ? data.ev.slice(0, 10) : [] },
-    })
+    }).then(syncBadge)
   )
+})
+
+// Số trên biểu tượng app = số thông báo CHƯA XEM (còn nằm trên thanh thông báo). Bấm xem / vuốt bỏ → số giảm.
+// iPhone (đã cài ra màn hình chính, iOS 16.4+) và máy tính (Chrome/Edge đã cài) dùng Badging API;
+// Android tự hiện chấm/số trên biểu tượng theo thông báo đang có (tùy máy), không cần gọi gì.
+// CHỈ gọi khi trang đã được cài như app (trang báo qua tin nhắn, ghi nhớ trong Cache Storage): gọi trên trang chưa cài
+// làm Chromium bị sập tab.
+const FLAG = new Request("./__badge-ok")
+async function badgeAllowed() {
+  try { return !!(await (await caches.open("licham-flags")).match(FLAG)) } catch { return false }
+}
+async function syncBadge() {
+  try {
+    if (!self.navigator.setAppBadge || !(await badgeAllowed())) return
+    const n = (await self.registration.getNotifications()).length
+    if (n) await self.navigator.setAppBadge?.(n)
+    else await self.navigator.clearAppBadge?.()
+  } catch {}
+}
+self.addEventListener("notificationclose", (event) => event.waitUntil(syncBadge()))
+self.addEventListener("message", (event) => {
+  if (event.data?.type !== "syncBadge") return
+  event.waitUntil((async () => {
+    try {
+      const c = await caches.open("licham-flags")
+      if (event.data.installed) await c.put(FLAG, new Response("1"))
+    } catch {}
+    await syncBadge()
+  })())
 })
 
 self.addEventListener("notificationclick", (event) => {
@@ -50,6 +79,7 @@ self.addEventListener("notificationclick", (event) => {
   url.hash = hash
   event.waitUntil(
     (async () => {
+      await syncBadge()
       const all = await self.clients.matchAll({ type: "window", includeUncontrolled: true })
       for (const c of all) {
         if (c.url.startsWith(self.registration.scope)) {
