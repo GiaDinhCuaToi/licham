@@ -60,7 +60,7 @@ for (const file of files) {
   }
   if (groups.size) families++
   for (const { due, devices } of groups.values()) {
-    const r = await sendToDevices(devices, buildPayload(fam, due))
+    const r = await sendToDevices(devices, buildPayload(fam, due), { mute: fam.mute })
     total.sent += r.sent
     total.gone += r.gone
     total.failed += r.failed

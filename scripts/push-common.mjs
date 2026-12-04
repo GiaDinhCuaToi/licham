@@ -41,13 +41,16 @@ export async function listFamilyFiles() {
 }
 
 /** Gửi 1 thông báo tới danh sách thiết bị; trả về số thành công / hết hạn. */
-export async function sendToDevices(devices, payload, { exclude } = {}) {
+// mute: fam.mute của gia đình (nếu có) — người chọn "im lặng" (mute[username].sound === false) nhận thông báo không chuông / rung.
+export async function sendToDevices(devices, payload, { exclude, mute } = {}) {
   let sent = 0
   let gone = 0
   let failed = 0
-  const body = JSON.stringify(payload)
+  const loud = JSON.stringify(payload)
+  const quiet = JSON.stringify({ ...payload, silent: true })
   for (const d of devices || []) {
     if (!d?.endpoint || d.endpoint === exclude) continue
+    const body = mute?.[d.username]?.sound === false ? quiet : loud
     try {
       await webpush.sendNotification({ endpoint: d.endpoint, keys: d.keys }, body, { TTL: 60 * 60 * 20, urgency: "normal" })
       sent++

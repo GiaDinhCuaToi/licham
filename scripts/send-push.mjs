@@ -59,5 +59,5 @@ const payload = {
   tag: `msg-${queue.id}`,
   hash: target.familyId ? `#/?fam=${target.familyId}` : "#/",
 }
-const r = await sendToDevices(devices, payload, { exclude: req.excludeEndpoint })
+const r = await sendToDevices(devices, payload, { exclude: req.excludeEndpoint, mute: target.mute })
 console.log(`Đã gửi ${r.sent} thông báo (${r.gone} thiết bị hết hạn, ${r.failed} lỗi).`)

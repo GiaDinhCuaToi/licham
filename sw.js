@@ -33,6 +33,9 @@ self.addEventListener("push", (event) => {
       badge: "icon-192.png",
       tag: data.tag || undefined,
       renotify: !!data.tag,
+      // âm thanh / rung theo lựa chọn riêng của tài khoản (Cài đặt → Âm thanh khi có thông báo); iPhone theo cài đặt máy
+      silent: !!data.silent,
+      ...(data.silent ? {} : { vibrate: [200, 100, 200, 100, 300] }),
       // giữ lại nội dung để bấm vào thông báo thì trang hiện đầy đủ (điện thoại thường cắt bớt chữ)
       data: { hash: data.hash || "#/", title, body: data.body || "", ev: Array.isArray(data.ev) ? data.ev.slice(0, 10) : [] },
     }).then(syncBadge)
