@@ -5,7 +5,7 @@
 //
 // Log chỉ in số lượng — không in tên sự kiện / tên gia đình (log của repo công khai ai cũng xem được).
 import { setup, listFamilyFiles, readJson, sendToDevices } from "./push-common.mjs"
-import { allReminderEvents, dueReminders, todayVN, countdownText, titleWithNth, EVENT_TYPES, isMuted } from "./shared/events.js"
+import { allReminderEvents, dueReminders, todayVN, countdownText, titleWithNth, EVENT_TYPES, isMuted, userSettings } from "./shared/events.js"
 import { THU } from "./shared/amlich.js"
 
 import { writeFile } from "node:fs/promises"
@@ -40,18 +40,25 @@ for (const file of files) {
   // Lần đầu có sổ (vừa chuyển từ "7h cố định" sang chạy mỗi giờ): hôm nay đã gửi lúc 7h theo cách cũ → chỉ ghi sổ.
   if (!ledgerOld && hourOf(fam) <= 7 && vnHour > 7) continue
   if (!fam.devices?.length) continue
-  const dueAll = dueReminders(allReminderEvents(fam.events || [], fam.settings || {}), today)
-  if (!dueAll.length) continue
-  families++
-  // Lọc riêng từng người (fam.mute[username]): máy của ai chỉ nhận nhắc sự kiện người đó còn theo dõi.
+  // Lọc riêng từng người (fam.mute[username]): máy của ai chỉ nhận nhắc sự kiện người đó còn theo dõi, và lễ Tết /
+  // mùng 1 – Rằm theo lựa chọn riêng của người đó (chưa chọn riêng = theo cài đặt chung của gia đình).
+  const dueBy = new Map()
+  const dueFor = (mute) => {
+    const st = userSettings(fam.settings || {}, mute)
+    const k = ["remindHolidays", "remindSolarHolidays", "remindMung1Ram"].map((x) => String(st[x])).join()
+    if (!dueBy.has(k)) dueBy.set(k, dueReminders(allReminderEvents(fam.events || [], st), today))
+    return dueBy.get(k)
+  }
   const groups = new Map()
   for (const d of fam.devices) {
-    const due = dueAll.filter((x) => !isMuted(x.ev, fam.mute?.[d.username]))
+    const mute = fam.mute?.[d.username]
+    const due = dueFor(mute).filter((x) => !isMuted(x.ev, mute))
     if (!due.length) continue
     const k = due.map((x) => x.ev.id).join("|")
     if (!groups.has(k)) groups.set(k, { due, devices: [] })
     groups.get(k).devices.push(d)
   }
+  if (groups.size) families++
   for (const { due, devices } of groups.values()) {
     const r = await sendToDevices(devices, buildPayload(fam, due))
     total.sent += r.sent

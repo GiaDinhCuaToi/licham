@@ -252,6 +252,16 @@ export function allReminderEvents(events = [], settings = {}) {
   return list
 }
 
+/** 3 lựa chọn nhắc dựng sẵn — mỗi tài khoản tự chọn được (lưu ở mute[username].remind). */
+export const REMIND_KEYS = ["remindHolidays", "remindSolarHolidays", "remindMung1Ram"]
+/** Cài đặt nhắc của MỘT người: lựa chọn riêng đè lên mặc định của gia đình (chưa chọn riêng = theo gia đình). */
+export function userSettings(settings = {}, mute) {
+  const own = mute?.remind || {}
+  const out = { ...settings }
+  for (const k of REMIND_KEYS) if (typeof own[k] === "boolean") out[k] = own[k]
+  return out
+}
+
 /** Sự kiện sắp tới trong `days` ngày, đã sắp xếp. */
 export function upcoming(events, days = 60, from = todayVN()) {
   const out = []
