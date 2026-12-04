@@ -173,11 +173,12 @@ export const SOLAR_HOLIDAYS = [
   [19, 5, "Ngày sinh Chủ tịch Hồ Chí Minh"],
   [1, 6, "Quốc tế Thiếu nhi"],
   [28, 6, "Ngày Gia đình Việt Nam"],
-  [27, 7, "Thương binh Liệt sĩ"],
+  [27, 7, "Ngày Tổ quốc tri ân · Thương binh Liệt sĩ (nghỉ lễ)"],
   [19, 8, "Cách mạng Tháng Tám"],
   [2, 9, "Quốc khánh"],
   [20, 10, "Phụ nữ Việt Nam"],
   [20, 11, "Nhà giáo Việt Nam"],
+  [24, 11, "Ngày Văn hóa Việt Nam (nghỉ lễ)"],
   [22, 12, "Thành lập QĐND Việt Nam"],
   [24, 12, "Đêm Giáng sinh"],
 ]
@@ -229,9 +230,11 @@ export const BUILTIN_SOLAR_REMINDERS = [
   { id: "s-0105", title: "Quốc tế Lao động 1/5", type: "le", calendar: "solar", day: 1, month: 5, repeat: "yearly", remind: [0] },
   { id: "s-thieunhi", title: "Quốc tế Thiếu nhi 1/6", type: "le", calendar: "solar", day: 1, month: 6, repeat: "yearly", remind: [1, 0] },
   { id: "s-giadinh", title: "Ngày Gia đình Việt Nam 28/6", type: "le", calendar: "solar", day: 28, month: 6, repeat: "yearly", remind: [0] },
+  { id: "s-2707", title: "Ngày Tổ quốc tri ân · Thương binh Liệt sĩ 27/7 (nghỉ lễ)", type: "le", calendar: "solar", day: 27, month: 7, repeat: "yearly", remind: [1, 0] },
   { id: "s-quockhanh", title: "Quốc khánh 2/9", type: "le", calendar: "solar", day: 2, month: 9, repeat: "yearly", remind: [1, 0] },
   { id: "s-2010", title: "Ngày Phụ nữ Việt Nam 20/10", type: "le", calendar: "solar", day: 20, month: 10, repeat: "yearly", remind: [1, 0] },
   { id: "s-2011", title: "Ngày Nhà giáo Việt Nam 20/11", type: "le", calendar: "solar", day: 20, month: 11, repeat: "yearly", remind: [1, 0] },
+  { id: "s-2411", title: "Ngày Văn hóa Việt Nam 24/11 (nghỉ lễ)", type: "le", calendar: "solar", day: 24, month: 11, repeat: "yearly", remind: [1, 0] },
   { id: "s-noel", title: "Giáng sinh", type: "le", calendar: "solar", day: 24, month: 12, repeat: "yearly", remind: [1, 0] },
 ]
 
