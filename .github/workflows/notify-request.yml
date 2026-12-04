@@ -11,18 +11,49 @@ on:
 
 permissions:
   contents: read
+  issues: write   # đóng + khóa yêu cầu nghi spam
 
 jobs:
   notify:
     if: startsWith(github.event.issue.title, '[LICHAM]')
     runs-on: ubuntu-latest
     steps:
+      # Chống spam phía máy chủ (bot gửi thẳng qua GitHub, bỏ qua bẫy bot / giới hạn 2 phút của trang):
+      #  • nội dung không đúng dạng yêu cầu đã mã hóa của trang → đóng;
+      #  • hơn 8 yêu cầu trong 1 giờ → đóng các yêu cầu tiếp theo, không gửi thông báo (tránh dội thông báo).
+      # Yêu cầu bị đóng gắn nhãn "spam", không hiện trong mục Yêu cầu; xem lại ở tab Issues → Closed của repo.
+      - name: Chặn spam
+        id: guard
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUM: ${{ github.event.issue.number }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+        run: |
+          reason=""
+          if ! printf '%s' "$ISSUE_BODY" | grep -q '"app":"licham"' || ! printf '%s' "$ISSUE_BODY" | grep -q '"box":'; then
+            reason="không đúng dạng yêu cầu của trang"
+          fi
+          since=$(date -u -d '-1 hour' +%Y-%m-%dT%H:%M:%SZ)
+          n=$(gh api "repos/$REPO/issues?state=all&since=$since&per_page=100" --jq "[.[] | select(.pull_request == null) | select(.title | startswith(\"[LICHAM]\")) | select(.created_at >= \"$since\")] | length" || echo 0)
+          if [ "${n:-0}" -gt 8 ]; then reason="quá nhiều yêu cầu trong 1 giờ ($n)"; fi
+          if [ -n "$reason" ]; then
+            gh api -X POST "repos/$REPO/issues/$NUM/labels" -f "labels[]=spam" >/dev/null || true
+            gh api -X PATCH "repos/$REPO/issues/$NUM" -f state=closed -f state_reason=not_planned >/dev/null || true
+            gh api -X PUT "repos/$REPO/issues/$NUM/lock" -f lock_reason=spam >/dev/null || true
+            echo "::warning::Đã đóng yêu cầu #$NUM nghi spam: $reason"
+            echo "spam=1" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/checkout@v4
+        if: steps.guard.outputs.spam != '1'
       - uses: actions/setup-node@v4
+        if: steps.guard.outputs.spam != '1'
         with:
           node-version: 20
       - run: npm install --no-save --no-package-lock web-push@3
+        if: steps.guard.outputs.spam != '1'
       - run: node scripts/notify-request.mjs
+        if: steps.guard.outputs.spam != '1'
         env:
           SERVER_PRIVATE_KEY: ${{ secrets.SERVER_PRIVATE_KEY }}
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
