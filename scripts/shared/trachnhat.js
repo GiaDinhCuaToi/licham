@@ -169,25 +169,45 @@ export function chamDiem(jd, viec = "chung", nam = null) {
   if (viec !== "chung" && !x.good && !v.truc.includes(x.truc)) loai.push("Hắc đạo, trực không hợp việc")
   if (x.truc === "Phá") loai.push("Trực Phá")
   if (x.tuoi?.chiQH?.k === "xung") loai.push(`Xung tuổi ${x.tuoi.giap}`)
-  const tot = [], xau = []
+  // bang = từng dòng cộng/trừ điểm [điểm, tên, giải thích] → trang hiện "Tính thế nào?" để người dùng đối chiếu.
+  const tot = [], xau = [], bang = []
   let diem = 0
-  if (x.good) { diem += 2; tot.push(`Hoàng đạo (${x.than})`) } else { diem -= 1; xau.push(`Hắc đạo (${x.than})`) }
-  if (v.truc.includes(x.truc)) { diem += 2; tot.push(`Trực ${x.truc}`) } else if (["Nguy", "Bế"].includes(x.truc)) { diem -= 2; xau.push(`Trực ${x.truc}`) }
-  if (x.tu.tot) { diem += 1; tot.push(`Sao ${x.tu.ten.split(" ")[0]}`) } else { xau.push(`Sao ${x.tu.ten.split(" ")[0]}`) }
+  const add = (d, ten, why, list) => { diem += d; bang.push([d, ten, why]); list?.push(ten) }
+  if (x.good) add(2, `Hoàng đạo (${x.than})`, `thần ${x.than} trực ngày là thần hoàng đạo`, tot)
+  else add(-1, `Hắc đạo (${x.than})`, `thần ${x.than} trực ngày là thần hắc đạo`, xau)
+  if (v.truc.includes(x.truc)) add(2, `Trực ${x.truc}`, `trực hợp việc ${v.label.toLowerCase()} (${v.truc.join(", ")})`, tot)
+  else if (["Nguy", "Bế"].includes(x.truc)) add(-2, `Trực ${x.truc}`, "trực Nguy / Bế không nên làm việc lớn", xau)
+  else add(0, `Trực ${x.truc}`, `không nằm trong các trực hợp việc (${v.truc.join(", ")})`)
+  const tu = `Sao ${x.tu.ten.split(" ")[0]}`
+  if (x.tu.tot) add(1, tu, `sao ${x.tu.ten} (Nhị thập bát tú) là sao tốt`, tot)
+  else add(0, tu, `sao ${x.tu.ten} (Nhị thập bát tú) là sao xấu — ghi để biết, không trừ điểm`, xau)
   for (const s of x.sat.tot) {
-    const w = v.sao.includes(s) ? 2 : 1
-    diem += w
-    tot.push(s)
+    const hop = v.sao.includes(s)
+    add(hop ? 2 : 1, s, hop ? `sao tốt, đặc biệt hợp việc ${v.label.toLowerCase()} (tính gấp đôi)` : "sao tốt", tot)
   }
   if (x.tuoi) {
     const q = x.tuoi.chiQH
-    if (q && q.tot > 0) { diem += 1; tot.push(`${q.label} với tuổi ${x.tuoi.giap}`) }
-    if (q && q.tot === -1) { diem -= 1; xau.push(`${q.label} với tuổi ${x.tuoi.giap}`) }
-    if (x.tuoi.hanhQH === "sinh") { diem += 1; tot.push(`Ngày ${x.hanh} sinh mệnh ${x.tuoi.hanh}`) }
-    if (x.tuoi.hanhQH === "khắc") { diem -= 1; xau.push(`Ngày ${x.hanh} khắc mệnh ${x.tuoi.hanh}`) }
+    const g = `chi ngày ${x.canChi.split(" ")[1]} – tuổi ${x.tuoi.canChi}`
+    if (q && q.tot > 0) add(1, `${q.label} với tuổi ${x.tuoi.giap}`, g, tot)
+    if (q && q.tot === -1) add(-1, `${q.label} với tuổi ${x.tuoi.giap}`, g, xau)
+    if (x.tuoi.hanhQH === "sinh") add(1, `Ngày ${x.hanh} sinh mệnh ${x.tuoi.hanh}`, `nạp âm ngày ${x.napAm} sinh mệnh ${x.tuoi.napAm}`, tot)
+    if (x.tuoi.hanhQH === "khắc") add(-1, `Ngày ${x.hanh} khắc mệnh ${x.tuoi.hanh}`, `nạp âm ngày ${x.napAm} khắc mệnh ${x.tuoi.napAm}`, xau)
   }
-  return { jd, x, loai, diem, tot, xau }
+  return { jd, x, loai, diem, tot, xau, bang }
 }
+
+/** Các phép loại ngày (để trang giải thích "đã kiểm, không phạm"). */
+export const LUAT_LOAI = [
+  ["Tam Nương", "ngày âm 3, 7, 13, 18, 22, 27"],
+  ["Nguyệt Kỵ", "ngày âm 5, 14, 23"],
+  ["Dương Công Kỵ", "tháng 1: 13 · 2: 11 · 3: 9 · 4: 7 · 5: 5 · 6: 3 · 7: 8 và 29 · 8: 27 · 9: 25 · 10: 23 · 11: 21 · 12: 19 (âm lịch)"],
+  ["Tứ Ly", "ngày ngay trước Xuân phân, Hạ chí, Thu phân, Đông chí"],
+  ["Tứ Tuyệt", "ngày ngay trước Lập xuân, Lập hạ, Lập thu, Lập đông"],
+  ["Thụ Tử", "theo chi ngày và tháng tiết khí (tháng Dần: ngày Tuất, Mão: Thìn, Thìn: Hợi, Tỵ: Tỵ, Ngọ: Tý, Mùi: Ngọ, Thân: Sửu, Dậu: Mùi, Tuất: Dần, Hợi: Thân, Tý: Mão, Sửu: Dậu)"],
+  ["Trực Phá", "ngày có chi xung với chi tháng (Nguyệt Phá)"],
+  ["Xung tuổi", "chi ngày lục xung với chi năm sinh (khi có nhập năm sinh)"],
+  ["Hắc đạo + trực không hợp", "với việc hệ trọng (không phải \"Việc chung\"): ngày phải là hoàng đạo hoặc có trực hợp việc"],
+]
 
 /** Các ngày tốt nhất trong [fromJd, fromJd + days) cho việc `viec`, đã loại ngày kỵ, sắp theo điểm. */
 export function timNgayTot(fromJd, days = 60, viec = "chung", nam = null, limit = 10) {
