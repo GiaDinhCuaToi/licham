@@ -10,9 +10,21 @@ name: Nhắc lịch hằng ngày
 #
 # File này được deploy từ repo nguồn Sourcecode.licham.family (thư mục deploy-root/) — sửa bên đó.
 
+# Lịch chạy theo giờ của GitHub ở kho công khai RẤT thất thường (có ngày chỉ chạy 1–2 lần) → thêm 2 cách đánh thức:
+#  - Trang web: ai trong nhà mở trang sau giờ nhắc mà sổ chưa ghi "đã gửi hôm nay" → trang ghi data/remind-kick.json
+#    (lần ghi đó tự chạy workflow này). Xem kickRemindersIfLate trong src/lib/store.js.
+#  - Mỗi lần deploy đổi workflow / script nhắc cũng chạy luôn một lần.
+# Chạy thừa không sao: sổ remind-sent.json chặn gửi trùng trong ngày.
 on:
   schedule:
     - cron: "13 * * * *"
+    - cron: "43 * * * *"
+  push:
+    branches: [main]
+    paths:
+      - "data/remind-kick.json"
+      - ".github/workflows/send-reminders.yml"
+      - "scripts/send-reminders.mjs"
   workflow_dispatch:
 
 permissions:
