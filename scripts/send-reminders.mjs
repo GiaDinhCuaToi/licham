@@ -15,6 +15,10 @@ const today = todayVN()
 const files = await listFamilyFiles()
 let families = 0
 let total = { sent: 0, gone: 0, failed: 0 }
+// Sổ máy đã gỡ: { mãThiếtBị: "Y-M-D" lần cuối báo hết hạn } — trang Cài đặt đọc để đánh dấu (xem push-common deviceId).
+const GONE = "data/server/push-gone.json"
+const goneOld = await readJson(GONE, {})
+const goneMap = { ...goneOld }
 
 // Giờ gửi do chủ hộ chọn (settings.remindHour, mặc định 7). Workflow chạy MỖI GIỜ; gia đình nào đã tới giờ mà hôm nay
 // chưa gửi thì gửi, rồi ghi vào sổ data/server/remind-sent.json { familyId: "Y-M-D" } (workflow commit lại).
@@ -66,6 +70,8 @@ for (const file of files) {
     total.sent += r.sent
     total.gone += r.gone
     total.failed += r.failed
+    for (const id of r.goneIds) goneMap[id] = dayKey
+    for (const id of r.okIds) delete goneMap[id]
   }
 }
 
@@ -109,5 +115,10 @@ const alive = new Set()
 for (const f of files) { try { alive.add((await open(await readJson(f))).familyId || f) } catch {} }
 for (const k of Object.keys(ledger)) if (!alive.has(k)) delete ledger[k]
 if (JSON.stringify(ledger) !== JSON.stringify(ledgerOld || {})) await writeFile(LEDGER, JSON.stringify(ledger, null, 1) + "\n")
+
+// giữ 120 ngày (máy đã được gỡ khỏi danh sách thì sau đó tự rơi khỏi sổ)
+const cutoff = Date.UTC(today.year, today.month - 1, today.day) - 120 * 86400000
+for (const [k, v] of Object.entries(goneMap)) { const [y, m, d] = String(v).split("-").map(Number); if (!(Date.UTC(y, m - 1, d) >= cutoff)) delete goneMap[k] }
+if (JSON.stringify(goneMap) !== JSON.stringify(goneOld || {})) await writeFile(GONE, JSON.stringify(goneMap, null, 1) + "\n")
 
 console.log(`Ngày ${today.day}/${today.month}/${today.year} ${vnHour}h: ${files.length} gia đình, ${families} gia đình có nhắc. Đã gửi ${total.sent} thông báo (${total.gone} thiết bị hết hạn, ${total.failed} lỗi).`)

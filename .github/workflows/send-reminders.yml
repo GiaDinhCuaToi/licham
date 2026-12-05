@@ -47,16 +47,17 @@ jobs:
         env:
           SERVER_PRIVATE_KEY: ${{ secrets.SERVER_PRIVATE_KEY }}
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
-      - name: Lưu sổ "đã gửi hôm nay"
+      - name: Lưu sổ "đã gửi hôm nay" + sổ máy đã gỡ
         run: |
-          git diff --quiet -- data/server/remind-sent.json 2>/dev/null && [ -z "$(git status --porcelain data/server/remind-sent.json)" ] && { echo "Sổ không đổi."; exit 0; }
+          F="data/server/remind-sent.json data/server/push-gone.json"
+          [ -z "$(git status --porcelain -- $F)" ] && { echo "Sổ không đổi."; exit 0; }
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          cp data/server/remind-sent.json /tmp/remind-sent.json
+          mkdir -p /tmp/so
+          for f in $F; do if [ -f "$f" ]; then cp "$f" /tmp/so/; fi; done
           for i in 1 2 3 4 5; do
             git fetch --quiet origin main && git reset --quiet --hard origin/main
-            cp /tmp/remind-sent.json data/server/remind-sent.json
-            git add data/server/remind-sent.json
+            for f in $F; do if [ -f "/tmp/so/$(basename $f)" ]; then cp "/tmp/so/$(basename $f)" "$f"; git add -- "$f"; fi; done
             git diff --cached --quiet && exit 0
             git commit -q -m "Nhắc lịch: ghi sổ đã gửi" && git push -q origin HEAD:main && exit 0
             sleep $((i * 3))
