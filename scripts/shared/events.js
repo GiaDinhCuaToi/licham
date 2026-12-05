@@ -288,6 +288,24 @@ export function dueReminders(events, from = todayVN()) {
   return out
 }
 
+/**
+ * 2 giờ gửi nhắc của gia đình (phút trong ngày, giờ Việt Nam):
+ *  - today: báo sự kiện ĐÚNG NGÀY hôm nay (settings.remindHour/remindMinute — mặc định 7 giờ sáng)
+ *  - ahead: nhắc TRƯỚC "còn N ngày nữa" (settings.remindHour2/remindMinute2 — chưa chọn = cùng giờ với today)
+ * split = 2 giờ khác nhau → gửi 2 lần riêng; sổ đã gửi dùng khóa familyId và aheadKey(familyId).
+ */
+export function remindSlots(settings = {}) {
+  const h = (v) => Math.min(22, Math.max(5, Number(v) || 7))
+  const m = (v) => Math.min(55, Math.max(0, Number(v) || 0))
+  const today = h(settings.remindHour) * 60 + m(settings.remindMinute)
+  const has2 = settings.remindHour2 != null && settings.remindHour2 !== ""
+  const ahead = has2 ? h(settings.remindHour2) * 60 + m(settings.remindMinute2) : today
+  return { today, ahead, split: ahead !== today }
+}
+export const aheadKey = (familyId) => `${familyId}#truoc`
+/** 450 → "7 giờ 30 phút" */
+export const fmtMinutes = (t) => `${Math.floor(t / 60)} giờ${t % 60 ? ` ${String(t % 60).padStart(2, "0")} phút` : ""}`
+
 export function describeDate(ev) {
   if (ev.calendar === "solar") {
     if (ev.repeat === "monthly") return `Ngày ${ev.day} hằng tháng (dương lịch)`
