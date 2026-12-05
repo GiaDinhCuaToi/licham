@@ -5,7 +5,7 @@
 //
 // Log chỉ in số lượng — không in tên sự kiện / tên gia đình (log của repo công khai ai cũng xem được).
 import { setup, listFamilyFiles, readJson, sendToDevices } from "./push-common.mjs"
-import { allReminderEvents, dueReminders, todayVN, countdownText, titleWithNth, EVENT_TYPES, isMuted, userSettings, remindSlots, aheadKey, userSlots } from "./shared/events.js"
+import { allReminderEvents, dueReminders, todayVN, countdownText, titleWithNth, EVENT_TYPES, isMuted, userSettings, aheadKey, userSlots } from "./shared/events.js"
 import { THU } from "./shared/amlich.js"
 
 import { writeFile } from "node:fs/promises"
@@ -41,7 +41,7 @@ for (const file of files) {
   }
   const fid = fam.familyId || file
   // Giờ gửi (xem remindSlots / userSlots): 2 giờ — sự kiện đúng hôm nay và nhắc trước "còn N ngày"; cùng 1 giờ thì gửi
-  // chung. Mỗi tài khoản có thể chọn giờ riêng (mute[username].time) → sổ đã gửi riêng người đó ("fid|user").
+  // chung. Mỗi tài khoản tự chọn giờ (mute[username].time, sổ riêng "fid|user"); chưa chọn = mặc định 6:45 / 19:45.
   // decide(base) ghi sổ 1 lần cho mỗi "base" và trả về: false = chưa tới giờ / đã gửi; "all" | "today" | "ahead".
   const decided = new Map()
   const decide = (sl) => {
@@ -62,7 +62,7 @@ for (const file of files) {
     return r
   }
   for (const [u, m] of Object.entries(fam.mute || {})) if (m?.time) customBases.add(`${fid}|${u}`)
-  decide(userSlots(fid, fam.settings || {}, null, "")) // giờ chung của gia đình: luôn ghi sổ (trang dựa vào đó để biết đã gửi chưa)
+  decide(userSlots(fid, null, "")) // giờ mặc định: luôn ghi sổ (trang dựa vào đó để biết đã gửi chưa)
   if (!fam.devices?.length) continue
   const pick = (list, which) => (which === "today" ? list.filter((x) => x.occ.daysLeft === 0) : which === "ahead" ? list.filter((x) => x.occ.daysLeft > 0) : list)
   // Lọc riêng từng người (fam.mute[username]): máy của ai chỉ nhận nhắc sự kiện người đó còn theo dõi, và lễ Tết /
@@ -77,7 +77,7 @@ for (const file of files) {
   const groups = new Map()
   for (const d of fam.devices) {
     const mute = fam.mute?.[d.username]
-    const which = decide(userSlots(fid, fam.settings || {}, mute, d.username))
+    const which = decide(userSlots(fid, mute, d.username))
     if (!which) continue
     const due = pick(dueFor(mute), which).filter((x) => !isMuted(x.ev, mute))
     if (!due.length) continue
