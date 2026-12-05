@@ -149,6 +149,28 @@ export function xemNgay(jd, nam = null) {
   return info
 }
 
+// ---------- so hai cách tính tháng (tiết khí / tháng âm lịch) ----------
+/**
+ * Xem ngày theo CẢ HAI cách tính tháng. `khac` = danh sách chỗ khác nhau (rỗng = hai cách cho cùng kết quả).
+ * `cur` = theo cách đang chọn, `other` = theo cách kia.
+ */
+export function soSanhCachTinh(jd, nam = null) {
+  const om = A.otherMonthMode()
+  const cur = xemNgay(jd, nam)
+  const other = A.withMonthMode(om, () => xemNgay(jd, nam))
+  const khac = []
+  if (cur.good !== other.good) khac.push("hoàng đạo / hắc đạo")
+  else if (cur.than !== other.than) khac.push("thần trực ngày")
+  if (cur.truc !== other.truc) khac.push("trực")
+  const key = (x) => [...x.sat.tot].sort().join() + "|" + [...x.sat.xau].sort().join()
+  if (key(cur) !== key(other)) khac.push("sao tốt / xấu")
+  return { cur, other, khac, curMode: A.monthMode(), otherMode: om }
+}
+/** Chấm điểm theo cách tính tháng còn lại (để báo "theo cách kia thì…"). */
+export function chamDiemCachKia(jd, viec = "chung", nam = null) {
+  return A.withMonthMode(A.otherMonthMode(), () => chamDiem(jd, viec, nam))
+}
+
 // ---------- chọn ngày theo việc ----------
 export const VIEC = {
   chung: { label: "Việc chung", truc: ["Trừ", "Định", "Thành", "Khai", "Mãn"], sao: [] },

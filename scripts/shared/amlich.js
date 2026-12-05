@@ -314,6 +314,14 @@ export function setMonthMode(m) {
   MONTH_MODE = m === "am" ? "am" : "tiet"
   try { MONTH_MODE === "am" ? localStorage.setItem(MODE_KEY, "am") : localStorage.removeItem(MODE_KEY) } catch {}
 }
+/** Chạy fn với một cách tính tháng tạm thời (không lưu) — để so hai cách song song. */
+export function withMonthMode(m, fn) {
+  const old = MONTH_MODE
+  MONTH_MODE = m === "am" ? "am" : "tiet"
+  try { return fn() } finally { MONTH_MODE = old }
+}
+export const otherMonthMode = () => (MONTH_MODE === "am" ? "tiet" : "am")
+export const monthModeLabel = (m) => (m === "am" ? "tháng âm lịch" : "tiết khí")
 /** "tiết khí" / "âm lịch" — để ghi trong lời giải thích. */
 export const monthModeName = () => (MONTH_MODE === "am" ? "tháng âm lịch" : "tiết khí")
 /** Chi của tháng dùng để xem ngày (theo lựa chọn ở trên). */
