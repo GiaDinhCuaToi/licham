@@ -38,15 +38,18 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url)
   if (url.origin !== self.location.origin) return
   if (req.mode === "navigate") {
+    // Có bản lưu thì chỉ chờ mạng 4 giây (4G có sóng mà không có mạng hay treo rất lâu → màn hình trống),
+    // quá thì mở bản lưu; bản mới vẫn tải tiếp ở nền để lần sau dùng.
     event.respondWith((async () => {
-      try {
-        const res = await fetch(req)
+      const net = fetch(req).then((res) => {
         if (res.ok) { const copy = res.clone(); event.waitUntil(offlineAllowed().then((ok) => ok && saveShell(copy)).catch(() => {})) }
         return res
-      } catch {
-        const hit = await caches.match(SHELL)
-        return hit || new Response(OFFLINE, { headers: { "Content-Type": "text/html; charset=utf-8" } })
-      }
+      })
+      const hit = await caches.match(SHELL)
+      const fallback = () => hit || new Response(OFFLINE, { headers: { "Content-Type": "text/html; charset=utf-8" } })
+      if (!hit) return net.catch(fallback)
+      event.waitUntil(net.catch(() => {}))
+      return Promise.race([net.catch(fallback), new Promise((r) => setTimeout(() => r(hit), 4000))])
     })())
     return
   }
