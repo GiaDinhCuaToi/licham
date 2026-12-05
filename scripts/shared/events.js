@@ -303,6 +303,14 @@ export function remindSlots(settings = {}) {
   return { today, ahead, split: ahead !== today }
 }
 export const aheadKey = (familyId) => `${familyId}#truoc`
+/**
+ * Giờ nhắc của MỘT tài khoản: mute[username].time = { remindHour, remindMinute, remindHour2, remindMinute2 } nếu người
+ * đó tự chọn giờ riêng; không có = theo giờ chung của gia đình. base = khóa trong sổ đã gửi (riêng người đó: "fid|user").
+ */
+export function userSlots(familyId, settings = {}, mute, username) {
+  const own = mute?.time && typeof mute.time === "object"
+  return { ...remindSlots(own ? mute.time : settings), custom: !!own, base: own ? `${familyId}|${username}` : familyId }
+}
 /** 450 → "7 giờ 30 phút" */
 export const fmtMinutes = (t) => `${Math.floor(t / 60)} giờ${t % 60 ? ` ${String(t % 60).padStart(2, "0")} phút` : ""}`
 

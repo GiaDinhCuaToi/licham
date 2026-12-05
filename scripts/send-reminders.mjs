@@ -5,7 +5,7 @@
 //
 // Log chỉ in số lượng — không in tên sự kiện / tên gia đình (log của repo công khai ai cũng xem được).
 import { setup, listFamilyFiles, readJson, sendToDevices } from "./push-common.mjs"
-import { allReminderEvents, dueReminders, todayVN, countdownText, titleWithNth, EVENT_TYPES, isMuted, userSettings, remindSlots, aheadKey } from "./shared/events.js"
+import { allReminderEvents, dueReminders, todayVN, countdownText, titleWithNth, EVENT_TYPES, isMuted, userSettings, remindSlots, aheadKey, userSlots } from "./shared/events.js"
 import { THU } from "./shared/amlich.js"
 
 import { writeFile } from "node:fs/promises"
@@ -29,7 +29,7 @@ const vnMin = vnHour * 60 + new Date().getUTCMinutes() // phút trong ngày theo
 const dayKey = `${today.year}-${today.month}-${today.day}`
 const ledgerOld = await readJson(LEDGER, null)
 const ledger = { ...(ledgerOld || {}) }
-const hourOf = (fam) => Math.floor(remindSlots(fam.settings || {}).today / 60)
+const customBases = new Set() // "fid|user" của những người đang chọn giờ riêng (dọn sổ)
 
 for (const file of files) {
   let fam
@@ -40,41 +40,46 @@ for (const file of files) {
     continue
   }
   const fid = fam.familyId || file
-  // 2 giờ gửi (xem remindSlots): sự kiện đúng hôm nay (thường buổi sáng) và nhắc trước "còn N ngày" (có thể buổi tối).
-  // Cùng 1 giờ thì gửi chung 1 lần như trước. which: null = mọi lời nhắc, "today" = chỉ đúng ngày, "ahead" = chỉ nhắc trước.
-  const sl = remindSlots(fam.settings || {})
-  const kA = fid
-  const kB = aheadKey(fid)
-  let which = null
-  if (!sl.split) {
-    if (vnMin < sl.today || ledger[kA] === dayKey) continue
-    ledger[kA] = dayKey
-    ledger[kB] = dayKey
-  } else {
-    const doA = vnMin >= sl.today && ledger[kA] !== dayKey
-    const doB = vnMin >= sl.ahead && ledger[kB] !== dayKey
-    if (!doA && !doB) continue
-    if (doA) ledger[kA] = dayKey
-    if (doB) ledger[kB] = dayKey
-    which = doA && doB ? null : doA ? "today" : "ahead"
+  // Giờ gửi (xem remindSlots / userSlots): 2 giờ — sự kiện đúng hôm nay và nhắc trước "còn N ngày"; cùng 1 giờ thì gửi
+  // chung. Mỗi tài khoản có thể chọn giờ riêng (mute[username].time) → sổ đã gửi riêng người đó ("fid|user").
+  // decide(base) ghi sổ 1 lần cho mỗi "base" và trả về: false = chưa tới giờ / đã gửi; "all" | "today" | "ahead".
+  const decided = new Map()
+  const decide = (sl) => {
+    if (decided.has(sl.base)) return decided.get(sl.base)
+    const kA = sl.base
+    const kB = aheadKey(sl.base)
+    let r = false
+    if (!sl.split) {
+      if (vnMin >= sl.today && ledger[kA] !== dayKey) { ledger[kA] = dayKey; ledger[kB] = dayKey; r = "all" }
+    } else {
+      const doA = vnMin >= sl.today && ledger[kA] !== dayKey
+      const doB = vnMin >= sl.ahead && ledger[kB] !== dayKey
+      if (doA) ledger[kA] = dayKey
+      if (doB) ledger[kB] = dayKey
+      r = doA && doB ? "all" : doA ? "today" : doB ? "ahead" : false
+    }
+    decided.set(sl.base, r)
+    return r
   }
-  const pick = (list) => (which === "today" ? list.filter((x) => x.occ.daysLeft === 0) : which === "ahead" ? list.filter((x) => x.occ.daysLeft > 0) : list)
-  // Lần đầu có sổ (vừa chuyển từ "7h cố định" sang chạy mỗi giờ): hôm nay đã gửi lúc 7h theo cách cũ → chỉ ghi sổ.
-  if (!ledgerOld && hourOf(fam) <= 7 && vnHour > 7) continue
+  for (const [u, m] of Object.entries(fam.mute || {})) if (m?.time) customBases.add(`${fid}|${u}`)
+  decide(userSlots(fid, fam.settings || {}, null, "")) // giờ chung của gia đình: luôn ghi sổ (trang dựa vào đó để biết đã gửi chưa)
   if (!fam.devices?.length) continue
+  const pick = (list, which) => (which === "today" ? list.filter((x) => x.occ.daysLeft === 0) : which === "ahead" ? list.filter((x) => x.occ.daysLeft > 0) : list)
   // Lọc riêng từng người (fam.mute[username]): máy của ai chỉ nhận nhắc sự kiện người đó còn theo dõi, và lễ Tết /
   // mùng 1 – Rằm theo lựa chọn riêng của người đó (chưa chọn riêng = theo cài đặt chung của gia đình).
   const dueBy = new Map()
   const dueFor = (mute) => {
     const st = userSettings(fam.settings || {}, mute)
     const k = ["remindHolidays", "remindSolarHolidays", "remindMung1Ram"].map((x) => String(st[x])).join()
-    if (!dueBy.has(k)) dueBy.set(k, pick(dueReminders(allReminderEvents(fam.events || [], st), today)))
+    if (!dueBy.has(k)) dueBy.set(k, dueReminders(allReminderEvents(fam.events || [], st), today))
     return dueBy.get(k)
   }
   const groups = new Map()
   for (const d of fam.devices) {
     const mute = fam.mute?.[d.username]
-    const due = dueFor(mute).filter((x) => !isMuted(x.ev, mute))
+    const which = decide(userSlots(fid, fam.settings || {}, mute, d.username))
+    if (!which) continue
+    const due = pick(dueFor(mute), which).filter((x) => !isMuted(x.ev, mute))
     if (!due.length) continue
     const k = due.map((x) => x.ev.id).join("|")
     if (!groups.has(k)) groups.set(k, { due, devices: [] })
@@ -129,7 +134,10 @@ function buildPayload(fam, due) {
 // bỏ dòng của gia đình đã xóa
 const alive = new Set()
 for (const f of files) { try { alive.add((await open(await readJson(f))).familyId || f) } catch {} }
-for (const k of Object.keys(ledger)) if (!alive.has(k.replace(/#truoc$/, ""))) delete ledger[k]
+for (const k of Object.keys(ledger)) {
+  const base = k.replace(/#truoc$/, "")
+  if (!alive.has(base.split("|")[0]) || (base.includes("|") && !customBases.has(base))) delete ledger[k]
+}
 if (JSON.stringify(ledger) !== JSON.stringify(ledgerOld || {})) await writeFile(LEDGER, JSON.stringify(ledger, null, 1) + "\n")
 
 // giữ 120 ngày (máy đã được gỡ khỏi danh sách thì sau đó tự rơi khỏi sổ)
