@@ -1,0 +1,56 @@
+# Bản quyền © 2026 Lê Đình Quý. Mọi quyền được bảo lưu.
+name: Tin cảnh báo thiên tai (Cục KTTV)
+
+# Lấy mục "Tin cảnh báo thiên tai" trên cổng Cục Khí tượng Thủy văn → data/kttv-alerts.json (công khai, không mã hóa).
+# TV hiện dải cảnh báo khi có tin bão / áp thấp, hoặc tin cảnh báo nhắc tới tỉnh của gia đình.
+# Chỉ commit khi có tin mới. Lịch chạy của GitHub ở kho công khai hay trễ → đặt dày (15 phút) cho chắc.
+#
+# File này được deploy từ repo nguồn Sourcecode.licham.family (thư mục deploy-root/) — sửa bên đó.
+on:
+  schedule:
+    - cron: "7/15 * * * *"
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/kttv-alerts.yml"
+      - "scripts/kttv-alerts.mjs"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: kttv-alerts
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node scripts/kttv-alerts.mjs
+      - name: Lưu tin mới (nếu có)
+        run: |
+          F=data/kttv-alerts.json
+          [ -z "$(git status --porcelain -- $F)" ] && { echo "Không có tin mới."; exit 0; }
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          cp "$F" /tmp/kttv.json
+          for i in 1 2 3 4 5; do
+            git fetch --quiet origin main && git reset --quiet --hard origin/main
+            cp /tmp/kttv.json "$F"; git add -- "$F"
+            git diff --cached --quiet && exit 0
+            git commit -q -m "Tin cảnh báo thiên tai: cập nhật" && git push -q origin HEAD:main && exit 0
+            sleep $((i * 3))
+          done
+          exit 1
+      - name: Giữ workflow luôn bật
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/kttv-alerts.yml/enable" || true
