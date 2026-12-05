@@ -290,16 +290,19 @@ export function dueReminders(events, from = todayVN()) {
 
 /**
  * 2 giờ gửi nhắc của gia đình (phút trong ngày, giờ Việt Nam):
- *  - today: báo sự kiện ĐÚNG NGÀY hôm nay (settings.remindHour/remindMinute — mặc định 7 giờ sáng)
- *  - ahead: nhắc TRƯỚC "còn N ngày nữa" (settings.remindHour2/remindMinute2 — chưa chọn = cùng giờ với today)
+ *  - today: báo sự kiện ĐÚNG NGÀY hôm nay (settings.remindHour/remindMinute — mặc định 6 giờ 45 sáng)
+ *  - ahead: nhắc TRƯỚC "còn N ngày nữa" (settings.remindHour2/remindMinute2 — mặc định 19 giờ 45 tối)
  * split = 2 giờ khác nhau → gửi 2 lần riêng; sổ đã gửi dùng khóa familyId và aheadKey(familyId).
  */
+export const DEFAULT_TODAY = 6 * 60 + 45
+export const DEFAULT_AHEAD = 19 * 60 + 45
 export function remindSlots(settings = {}) {
   const h = (v) => Math.min(22, Math.max(5, Number(v) || 7))
   const m = (v) => Math.min(55, Math.max(0, Number(v) || 0))
-  const today = h(settings.remindHour) * 60 + m(settings.remindMinute)
-  const has2 = settings.remindHour2 != null && settings.remindHour2 !== ""
-  const ahead = has2 ? h(settings.remindHour2) * 60 + m(settings.remindMinute2) : today
+  const set = (v) => v != null && v !== ""
+  // chưa ai chọn: sáng 6 giờ 45 (sự kiện hôm nay), tối 19 giờ 45 (nhắc trước)
+  const today = set(settings.remindHour) ? h(settings.remindHour) * 60 + m(settings.remindMinute) : DEFAULT_TODAY
+  const ahead = set(settings.remindHour2) ? h(settings.remindHour2) * 60 + m(settings.remindMinute2) : DEFAULT_AHEAD
   return { today, ahead, split: ahead !== today }
 }
 export const aheadKey = (familyId) => `${familyId}#truoc`
