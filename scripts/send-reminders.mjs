@@ -21,6 +21,8 @@ let total = { sent: 0, gone: 0, failed: 0 }
 // Lịch chạy của GitHub hay trễ → tới muộn vẫn gửi (không bỏ sót), đã gửi rồi thì thôi (không gửi trùng).
 const LEDGER = "data/server/remind-sent.json"
 const vnHour = (new Date().getUTCHours() + 7) % 24
+const vnMin = vnHour * 60 + new Date().getUTCMinutes() // phút trong ngày theo giờ Việt Nam
+const minuteOf = (fam) => Math.min(55, Math.max(0, Number(fam.settings?.remindMinute) || 0))
 const dayKey = `${today.year}-${today.month}-${today.day}`
 const ledgerOld = await readJson(LEDGER, null)
 const ledger = { ...(ledgerOld || {}) }
@@ -35,7 +37,7 @@ for (const file of files) {
     continue
   }
   const fid = fam.familyId || file
-  if (vnHour < hourOf(fam) || ledger[fid] === dayKey) continue
+  if (vnMin < hourOf(fam) * 60 + minuteOf(fam) || ledger[fid] === dayKey) continue
   ledger[fid] = dayKey
   // Lần đầu có sổ (vừa chuyển từ "7h cố định" sang chạy mỗi giờ): hôm nay đã gửi lúc 7h theo cách cũ → chỉ ghi sổ.
   if (!ledgerOld && hourOf(fam) <= 7 && vnHour > 7) continue

@@ -17,8 +17,7 @@ name: Nhắc lịch hằng ngày
 # Chạy thừa không sao: sổ remind-sent.json chặn gửi trùng trong ngày.
 on:
   schedule:
-    - cron: "13 * * * *"
-    - cron: "43 * * * *"
+    - cron: "*/5 * * * *" # mỗi 5 phút (mức dày nhất GitHub cho) — để giờ gửi chọn được tới phút
   push:
     branches: [main]
     paths:
