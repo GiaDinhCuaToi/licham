@@ -13,8 +13,14 @@ const APP = "licham-app-v1"
 const SHELL = new URL("./", self.registration.scope).href
 const OFFLINE = `<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Lịch Âm — mất mạng</title><body style="font-family:system-ui,sans-serif;background:#faf6ef;color:#3b2a20;display:grid;place-items:center;min-height:100vh;margin:0;text-align:center;padding:24px">
-<div><div style="font-size:48px">📶</div><h2>Chưa có kết nối mạng</h2><p>Máy này chưa lưu sẵn lịch để xem khi mất mạng.<br>Mở trang một lần khi có mạng, lần sau mất mạng vẫn xem được.</p>
+<div><div style="font-size:48px">📶</div><h2>Chưa có kết nối mạng</h2><p>Máy này chưa lưu sẵn lịch để xem khi mất mạng.<br>Đăng nhập một lần khi có mạng, lần sau mất mạng vẫn xem được.</p>
 <button onclick="location.reload()" style="font-size:16px;padding:10px 22px;border:0;border-radius:12px;background:#b3261e;color:#fff">Thử lại</button></div></body></html>`
+
+// Chỉ lưu khi trang đã báo "máy này đã đăng nhập" (cờ do store.js setOfflineAllowed đặt; đăng xuất hết thì xoá cờ
+// và cả bộ nhớ) — người lạ có link mở trang thì máy họ không giữ lại gì.
+async function offlineAllowed() {
+  try { return !!(await (await caches.open("licham-flags")).match("./__offline-ok")) } catch { return false }
+}
 
 /** Lưu giao diện mới + các file assets nó dùng; xoá file assets cũ không còn dùng. */
 async function saveShell(res) {
@@ -35,7 +41,7 @@ self.addEventListener("fetch", (event) => {
     event.respondWith((async () => {
       try {
         const res = await fetch(req)
-        if (res.ok) event.waitUntil(saveShell(res.clone()).catch(() => {}))
+        if (res.ok) { const copy = res.clone(); event.waitUntil(offlineAllowed().then((ok) => ok && saveShell(copy)).catch(() => {})) }
         return res
       } catch {
         const hit = await caches.match(SHELL)
@@ -50,7 +56,7 @@ self.addEventListener("fetch", (event) => {
       const hit = await c.match(req)
       if (hit) return hit
       const res = await fetch(req)
-      if (res.ok) event.waitUntil(c.put(req, res.clone()).catch(() => {}))
+      if (res.ok) { const copy = res.clone(); event.waitUntil(offlineAllowed().then((ok) => ok && c.put(req, copy)).catch(() => {})) }
       return res
     })())
     return
@@ -60,7 +66,7 @@ self.addEventListener("fetch", (event) => {
     event.respondWith((async () => {
       try {
         const res = await fetch(req)
-        if (res.ok) { const c = await caches.open(APP); event.waitUntil(c.put(req, res.clone()).catch(() => {})) }
+        if (res.ok) { const copy = res.clone(); event.waitUntil(offlineAllowed().then(async (ok) => ok && (await caches.open(APP)).put(req, copy)).catch(() => {})) }
         return res
       } catch {
         return (await caches.match(req, { ignoreSearch: true })) || Response.error()
@@ -112,6 +118,14 @@ async function syncBadge() {
   } catch {}
 }
 self.addEventListener("notificationclose", (event) => event.waitUntil(syncBadge()))
+// Vừa đăng nhập xong: lưu luôn giao diện (trang đang mở được tải trước khi có cờ nên chưa được lưu).
+self.addEventListener("message", (event) => {
+  if (event.data?.type !== "cacheShell") return
+  event.waitUntil((async () => {
+    if (!(await offlineAllowed()) || (await caches.match(SHELL))) return
+    try { const res = await fetch(SHELL, { cache: "no-store" }); if (res.ok) await saveShell(res) } catch {}
+  })())
+})
 self.addEventListener("message", (event) => {
   if (event.data?.type !== "syncBadge") return
   event.waitUntil((async () => {
