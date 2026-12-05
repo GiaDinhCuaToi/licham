@@ -5,16 +5,68 @@
 self.addEventListener("install", () => self.skipWaiting())
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()))
 
-// Mở trang (điều hướng): luôn lấy bản mới từ mạng; mất mạng thì hiện trang báo nhẹ nhàng thay vì lỗi trình duyệt.
-// (Chrome trên Android cũng cần service worker có xử lý tải trang thì mới cho hiện nút "Cài ứng dụng".)
-// Không lưu đệm gì — dữ liệu gia đình và bản dựng luôn là bản mới nhất.
+// Mở trang (điều hướng): luôn lấy bản mới từ mạng; mất mạng thì dùng bản giao diện đã lưu trên máy (để xem lịch
+// khi mất mạng — dữ liệu gia đình đã mã hóa do trang tự lưu, xem store.js readCachedJson). Chưa từng lưu thì hiện
+// trang báo nhẹ nhàng. (Chrome trên Android cũng cần service worker có xử lý tải trang thì mới cho hiện nút "Cài ứng dụng".)
+// File trong assets/ có mã băm trong tên (không bao giờ đổi nội dung) → lấy từ bộ nhớ trước; file khác lấy mạng trước.
+const APP = "licham-app-v1"
+const SHELL = new URL("./", self.registration.scope).href
 const OFFLINE = `<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Lịch Âm — mất mạng</title><body style="font-family:system-ui,sans-serif;background:#faf6ef;color:#3b2a20;display:grid;place-items:center;min-height:100vh;margin:0;text-align:center;padding:24px">
-<div><div style="font-size:48px">📶</div><h2>Chưa có kết nối mạng</h2><p>Lịch cần mạng để tải dữ liệu gia đình (đã mã hóa).<br>Kiểm tra Wi-Fi / 4G rồi thử lại.</p>
+<div><div style="font-size:48px">📶</div><h2>Chưa có kết nối mạng</h2><p>Máy này chưa lưu sẵn lịch để xem khi mất mạng.<br>Mở trang một lần khi có mạng, lần sau mất mạng vẫn xem được.</p>
 <button onclick="location.reload()" style="font-size:16px;padding:10px 22px;border:0;border-radius:12px;background:#b3261e;color:#fff">Thử lại</button></div></body></html>`
+
+/** Lưu giao diện mới + các file assets nó dùng; xoá file assets cũ không còn dùng. */
+async function saveShell(res) {
+  const c = await caches.open(APP)
+  const html = await res.clone().text()
+  await c.put(SHELL, res)
+  const want = new Set([...html.matchAll(/(?:src|href)="\.?\/?(assets\/[^"]+)"/g)].map((m) => new URL(m[1], SHELL).href))
+  for (const u of want) if (!(await c.match(u))) { try { const r = await fetch(u); if (r.ok) await c.put(u, r) } catch {} }
+  for (const k of await c.keys()) if (k.url.includes("/assets/") && !want.has(k.url) && (await c.keys()).length > 40) await c.delete(k)
+}
+
 self.addEventListener("fetch", (event) => {
-  if (event.request.mode !== "navigate") return
-  event.respondWith(fetch(event.request).catch(() => new Response(OFFLINE, { headers: { "Content-Type": "text/html; charset=utf-8" } })))
+  const req = event.request
+  if (req.method !== "GET") return
+  const url = new URL(req.url)
+  if (url.origin !== self.location.origin) return
+  if (req.mode === "navigate") {
+    event.respondWith((async () => {
+      try {
+        const res = await fetch(req)
+        if (res.ok) event.waitUntil(saveShell(res.clone()).catch(() => {}))
+        return res
+      } catch {
+        const hit = await caches.match(SHELL)
+        return hit || new Response(OFFLINE, { headers: { "Content-Type": "text/html; charset=utf-8" } })
+      }
+    })())
+    return
+  }
+  if (url.pathname.includes("/assets/")) {
+    event.respondWith((async () => {
+      const c = await caches.open(APP)
+      const hit = await c.match(req)
+      if (hit) return hit
+      const res = await fetch(req)
+      if (res.ok) event.waitUntil(c.put(req, res.clone()).catch(() => {}))
+      return res
+    })())
+    return
+  }
+  // biểu tượng, manifest, ảnh thông báo…: mạng trước, mất mạng thì bản đã lưu
+  if (/\.(png|svg|webmanifest|ico)$/.test(url.pathname)) {
+    event.respondWith((async () => {
+      try {
+        const res = await fetch(req)
+        if (res.ok) { const c = await caches.open(APP); event.waitUntil(c.put(req, res.clone()).catch(() => {})) }
+        return res
+      } catch {
+        return (await caches.match(req, { ignoreSearch: true })) || Response.error()
+      }
+    })())
+  }
 })
 
 self.addEventListener("push", (event) => {
