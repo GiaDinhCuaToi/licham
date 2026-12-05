@@ -85,7 +85,7 @@ const thangSo = (mc) => ((mc - 2 + 12) % 12) + 1
 const THU_TU = [10, 4, 11, 5, 0, 6, 1, 7, 2, 8, 3, 9] // chi ngày Thụ Tử của tháng 1..12
 
 export function thanSat(jd) {
-  const mc = A.chiThangTiet(jd)
+  const mc = A.chiThangXem(jd)
   const n = thangSo(mc)
   const dg = (jd + 9) % 10
   const dc = (jd + 1) % 12
@@ -203,7 +203,7 @@ export const LUAT_LOAI = [
   ["Dương Công Kỵ", "tháng 1: 13 · 2: 11 · 3: 9 · 4: 7 · 5: 5 · 6: 3 · 7: 8 và 29 · 8: 27 · 9: 25 · 10: 23 · 11: 21 · 12: 19 (âm lịch)"],
   ["Tứ Ly", "ngày ngay trước Xuân phân, Hạ chí, Thu phân, Đông chí"],
   ["Tứ Tuyệt", "ngày ngay trước Lập xuân, Lập hạ, Lập thu, Lập đông"],
-  ["Thụ Tử", "theo chi ngày và tháng tiết khí (tháng Dần: ngày Tuất, Mão: Thìn, Thìn: Hợi, Tỵ: Tỵ, Ngọ: Tý, Mùi: Ngọ, Thân: Sửu, Dậu: Mùi, Tuất: Dần, Hợi: Thân, Tý: Mão, Sửu: Dậu)"],
+  ["Thụ Tử", "theo chi ngày và chi tháng (tháng Dần: ngày Tuất, Mão: Thìn, Thìn: Hợi, Tỵ: Tỵ, Ngọ: Tý, Mùi: Ngọ, Thân: Sửu, Dậu: Mùi, Tuất: Dần, Hợi: Thân, Tý: Mão, Sửu: Dậu)"],
   ["Trực Phá", "ngày có chi xung với chi tháng (Nguyệt Phá)"],
   ["Xung tuổi", "chi ngày lục xung với chi năm sinh (khi có nhập năm sinh)"],
   ["Hắc đạo + trực không hợp", "với việc hệ trọng (không phải \"Việc chung\"): ngày phải là hoàng đạo hoặc có trực hợp việc"],

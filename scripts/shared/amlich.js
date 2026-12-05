@@ -303,6 +303,26 @@ export function chiThangTiet(jd, tz = TZ) {
   return (Math.floor(((t - 21 + 24) % 24) / 2) + 2) % 12
 }
 
+// Cách lấy THÁNG khi xem ngày (mỗi máy tự chọn, mặc định tiết khí như sách cổ):
+//   "tiet" = tháng tiết khí (tháng Dần từ Lập xuân…); "am" = số tháng âm lịch (tháng Giêng = Dần, tháng nhuận
+//   tính như tháng chính) — giống nhiều trang lịch vạn niên phổ thông.
+const MODE_KEY = "licham.thangxem"
+let MONTH_MODE = "tiet"
+try { if (typeof localStorage !== "undefined" && localStorage.getItem(MODE_KEY) === "am") MONTH_MODE = "am" } catch {}
+export const monthMode = () => MONTH_MODE
+export function setMonthMode(m) {
+  MONTH_MODE = m === "am" ? "am" : "tiet"
+  try { MONTH_MODE === "am" ? localStorage.setItem(MODE_KEY, "am") : localStorage.removeItem(MODE_KEY) } catch {}
+}
+/** "tiết khí" / "âm lịch" — để ghi trong lời giải thích. */
+export const monthModeName = () => (MONTH_MODE === "am" ? "tháng âm lịch" : "tiết khí")
+/** Chi của tháng dùng để xem ngày (theo lựa chọn ở trên). */
+export function chiThangXem(jd, tz = TZ) {
+  if (MONTH_MODE !== "am") return chiThangTiet(jd, tz)
+  const [d, m, y] = jdToDate(jd)
+  return (solar2lunar(d, m, y, tz).month + 1) % 12
+}
+
 /** 12 Trực. Kiến = ngày có chi trùng chi tháng (tiết); ngày giao tiết lặp lại trực của hôm trước. */
 export const TRUC = [
   ["Kiến", 0], ["Trừ", 1], ["Mãn", 1], ["Bình", 0], ["Định", 1], ["Chấp", 0],
@@ -315,7 +335,7 @@ export const TRUC = [
  * Ngọ/Tý → Thân, Mùi/Sửu → Tuất; rồi đi thuận theo thứ tự 12 thần (giống giờ hoàng đạo).
  */
 export function ngayHoangDao(jd, tz = TZ) {
-  const mc = chiThangTiet(jd, tz)
+  const mc = chiThangXem(jd, tz)
   const dc = (jd + 1) % 12
   const start = (2 * ((mc - 2 + 12) % 6)) % 12
   const [than, good] = THAN_GIO[(dc - start + 12) % 12]
