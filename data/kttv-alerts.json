@@ -1,12 +1,17 @@
 {
  "source": "Cục Khí tượng Thủy văn (kttv.gov.vn)",
  "page": "https://kttv.gov.vn/kttv/",
- "updated": "2026-12-08T16:34:09.206Z",
+ "updated": "2026-12-09T02:06:22.659Z",
  "items": [
+  {
+   "title": "TIN DỰ BÁO GIÓ MẠNH, SÓNG LỚN VÀ MƯA DÔNG TRÊN BIỂN",
+   "url": "https://kttv.gov.vn/kttv/vi-VN/1/tin-du-bao-gio-manh-song-lon-va-mua-dong-tren-bien-post56628.html",
+   "at": "2026-12-09T04:00:00+07:00"
+  },
   {
    "title": "TIN GIÓ MÙA ĐÔNG BẮC",
    "url": "https://kttv.gov.vn/kttv/vi-VN/1/tin-gio-mua-dong-bac-post56618.html",
-   "at": "2026-12-08T21:30:00+07:00"
+   "at": "2026-12-09T03:30:00+07:00"
   },
   {
    "title": "TIN CẢNH BÁO LŨ QUÉT SẠT LỞ ĐẤT, SỤT LÚN ĐẤT DO MƯA LŨ HOẶC DÒNG CHẢY TRÊN KHU VỰC TỈNH LÂM ĐỒNG",
@@ -47,11 +52,6 @@
    "title": "TIN CẢNH BÁO LŨ PHỤC VỤ QUY TRÌNH VẬN HÀNH LIÊN HỒ CHỨA LƯU VỰC SÔNG KÔN",
    "url": "https://kttv.gov.vn/kttv/vi-VN/1/tin-canh-bao-lu-phuc-vu-quy-trinh-van-hanh-lien-ho-chua-luu-vuc-song-kon-post56562.html",
    "at": "2026-12-01T15:03:00+07:00"
-  },
-  {
-   "title": "TIN CẢNH BÁO LŨ QUÉT SẠT LỞ ĐẤT, SỤT LÚN ĐẤT DO MƯA LŨ HOẶC DÒNG CHẢY TRÊN KHU VỰC CÁC TỈNH/THÀNH PHỐ TỪ ĐÀ NẴNG ĐẾN GIA LAI",
-   "url": "https://kttv.gov.vn/kttv/vi-VN/1/tin-canh-bao-lu-quet-sat-lo-dat-sut-lun-dat-do-mua-lu-hoac-dong-chay-tren-khu-vuc-cac-tinh-thanh-pho-tu-da-nang-den-gia-lai-post56545.html",
-   "at": "2026-12-01T12:20:00+07:00"
   }
  ]
 }
