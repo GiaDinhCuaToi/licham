@@ -79,7 +79,8 @@ for (const file of files) {
     const mute = fam.mute?.[d.username]
     const which = decide(userSlots(fid, mute, d.username))
     if (!which) continue
-    const due = pick(dueFor(mute), which).filter((x) => !isMuted(x.ev, mute))
+    // sự kiện riêng (ev.only) chỉ gửi tới máy của chính người tạo
+    const due = pick(dueFor(mute), which).filter((x) => !isMuted(x.ev, mute) && (!x.ev.only || x.ev.only === d.username))
     if (!due.length) continue
     const k = due.map((x) => x.ev.id).join("|")
     if (!groups.has(k)) groups.set(k, { due, devices: [] })

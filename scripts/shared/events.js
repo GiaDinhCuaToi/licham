@@ -46,6 +46,11 @@ export function isMuted(ev, mute) {
   return !!(mute.events?.includes(ev.id) || mute.types?.includes(EVENT_TYPES[ev.type] ? ev.type : "khac"))
 }
 
+/** Sự kiện riêng: ev.only = tên đăng nhập người tạo → chỉ người đó thấy trên lịch và chỉ máy người đó được nhắc. */
+export function hiddenFrom(ev, username) {
+  return !!ev?.only && ev.only !== username
+}
+
 /** "Hôm nay" theo giờ Việt Nam (không phụ thuộc múi giờ máy chạy). */
 export function todayVN(now = Date.now()) {
   const d = new Date(now + 7 * 3600 * 1000)
