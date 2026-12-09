@@ -58,7 +58,9 @@ export async function sendToDevices(devices, payload, { exclude, mute } = {}) {
     if (!d?.endpoint || d.endpoint === exclude) continue
     const body = mute?.[d.username]?.sound === false ? quiet : loud
     try {
-      await webpush.sendNotification({ endpoint: d.endpoint, keys: d.keys }, body, { TTL: 60 * 60 * 20, urgency: "normal" })
+      // urgency "high": điện thoại đang ngủ (sáng sớm, chế độ tiết kiệm pin / Doze của Android, iPhone khóa lâu) vẫn
+      // nhận ngay. Mức "normal" bị Google / Apple cho phép hoãn tới khi máy được dùng lại — nhắc buổi sáng có thể bị trễ / mất.
+      await webpush.sendNotification({ endpoint: d.endpoint, keys: d.keys }, body, { TTL: 60 * 60 * 20, urgency: "high" })
       sent++
       okIds.push(deviceId(d.endpoint))
     } catch (err) {
