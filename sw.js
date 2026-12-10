@@ -87,7 +87,7 @@ self.addEventListener("push", (event) => {
   }
   const title = data.title || "Lịch Âm Dương Gia Đình"
   event.waitUntil(
-    self.registration.showNotification(title, {
+    pruneOld().then(() => self.registration.showNotification(title, {
       body: data.body || "Có thông báo mới — mở trang để xem.",
       // Ảnh biểu tượng theo loại sự kiện (notify/gio.png, sinhnhat.png…); chỉ nhận ảnh trong thư mục notify/ của trang.
       icon: /^notify\/[a-z]+\.png$/.test(data.icon || "") ? data.icon : "icon-192.png",
@@ -98,9 +98,35 @@ self.addEventListener("push", (event) => {
       silent: !!data.silent,
       ...(data.silent ? {} : { vibrate: [200, 100, 200, 100, 300] }),
       // giữ lại nội dung để bấm vào thông báo thì trang hiện đầy đủ (điện thoại thường cắt bớt chữ)
-      data: { hash: data.hash || "#/", title, body: data.body || "", ev: Array.isArray(data.ev) ? data.ev.slice(0, 10) : [] },
-    }).then(syncBadge)
+      data: { hash: data.hash || "#/", title, body: data.body || "", ev: Array.isArray(data.ev) ? data.ev.slice(0, 10) : [], at: Date.now() },
+    })).then(syncBadge)
   )
+})
+
+// Tự dọn thông báo cũ còn nằm trên thanh thông báo (để lâu không bấm, không vuốt bỏ):
+//  • lời nhắc ngày (tag "remind-…"): quá 20 giờ thì tự gỡ — hôm sau đã có lời nhắc mới, cái cũ chỉ làm rối;
+//  • thông báo khác (tin nhắn cả nhà…): quá 7 ngày thì gỡ.
+// Chạy khi có thông báo mới và mỗi lần mở / quay lại trang. Thông báo hiện từ trước bản này (chưa ghi giờ) thì xét
+// theo ngày ghi trong tag: không phải hôm nay / hôm qua là gỡ.
+const H20 = 20 * 3600000, D7 = 7 * 86400000
+function vnDayKey(offsetDays = 0) {
+  const t = new Date(Date.now() + 7 * 3600000 - offsetDays * 86400000)
+  return `${t.getUTCFullYear()}${t.getUTCMonth() + 1}${t.getUTCDate()}`
+}
+async function pruneOld() {
+  try {
+    const now = Date.now()
+    const recent = [vnDayKey(0), vnDayKey(1)]
+    for (const n of await self.registration.getNotifications()) {
+      const at = n.data?.at || n.timestamp || 0
+      const remind = /^remind-/.test(n.tag || "")
+      const old = (at && now - at > (remind ? H20 : D7)) || (remind && !n.data?.at && !recent.some((k) => n.tag.endsWith("-" + k)))
+      if (old) n.close()
+    }
+  } catch {}
+}
+self.addEventListener("message", (event) => {
+  if (event.data?.type === "pruneNotes") event.waitUntil(pruneOld().then(syncBadge))
 })
 
 // Số trên biểu tượng app = số thông báo CHƯA XEM (còn nằm trên thanh thông báo). Bấm xem / vuốt bỏ → số giảm.
