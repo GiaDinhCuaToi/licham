@@ -5,7 +5,7 @@
 //
 // Log chỉ in số lượng — không in tên sự kiện / tên gia đình (log của repo công khai ai cũng xem được).
 import { setup, listFamilyFiles, readJson, sendToDevices } from "./push-common.mjs"
-import { allReminderEvents, dueReminders, todayVN, countdownText, titleWithNth, EVENT_TYPES, isMuted, userSettings, aheadKey, userSlots } from "./shared/events.js"
+import { allReminderEvents, dueReminders, nextOccurrence, DEFAULT_REMIND, todayVN, countdownText, titleWithNth, EVENT_TYPES, isMuted, userSettings, aheadKey, userSlots } from "./shared/events.js"
 import { THU } from "./shared/amlich.js"
 
 import { writeFile } from "node:fs/promises"
@@ -30,6 +30,27 @@ const dayKey = `${today.year}-${today.month}-${today.day}`
 const ledgerOld = await readJson(LEDGER, null)
 const ledger = { ...(ledgerOld || {}) }
 const customBases = new Set() // "fid|user" của những người đang chọn giờ riêng (dọn sổ)
+let famNo = 0
+
+// Chẩn đoán (chỉ in SỐ, không in tên — log công khai): sự kiện của gia đình rơi đúng hôm nay / ngày mai mà máy nào
+// không được nhắc thì ghi lý do: không tích "Đúng ngày"/"1 ngày" trong Nhắc trước, người dùng máy đã ẩn, sự kiện riêng.
+function diagnose(fam, no) {
+  const devs = fam.devices || []
+  for (const ev of fam.events || []) {
+    const occ = nextOccurrence(ev, today)
+    if (!occ || occ.daysLeft > 1) continue
+    const remind = Array.isArray(ev.remind) ? ev.remind : DEFAULT_REMIND
+    let muted = 0, priv = 0, ok = 0
+    for (const d of devs) {
+      if (isMuted(ev, fam.mute?.[d.username])) muted++
+      else if (ev.only && ev.only !== d.username) priv++
+      else ok++
+    }
+    const when = occ.daysLeft === 0 ? "hôm nay" : "ngày mai"
+    const remindOk = remind.includes(occ.daysLeft)
+    console.log(`Chẩn đoán nhà ${no}: 1 sự kiện ${when} — Nhắc trước có mục này: ${remindOk ? "có" : "KHÔNG"} (${remind.length ? remind.join(",") : "trống"}); máy: ${devs.length}, đã ẩn: ${muted}, riêng người khác: ${priv}, sẽ nhận: ${remindOk ? ok : 0}`)
+  }
+}
 
 for (const file of files) {
   let fam
@@ -63,6 +84,8 @@ for (const file of files) {
   }
   for (const [u, m] of Object.entries(fam.mute || {})) if (m?.time) customBases.add(`${fid}|${u}`)
   decide(userSlots(fid, null, "")) // giờ mặc định: luôn ghi sổ (trang dựa vào đó để biết đã gửi chưa)
+  famNo++
+  diagnose(fam, famNo)
   if (!fam.devices?.length) continue
   const pick = (list, which) => (which === "today" ? list.filter((x) => x.occ.daysLeft === 0) : which === "ahead" ? list.filter((x) => x.occ.daysLeft > 0) : list)
   // Lọc riêng từng người (fam.mute[username]): máy của ai chỉ nhận nhắc sự kiện người đó còn theo dõi, và lễ Tết /
