@@ -1,12 +1,17 @@
 {
  "source": "Cục Khí tượng Thủy văn (kttv.gov.vn)",
  "page": "https://kttv.gov.vn/kttv/",
- "updated": "2026-12-10T21:03:21.660Z",
+ "updated": "2026-12-11T10:53:00.266Z",
  "items": [
   {
    "title": "TIN DỰ BÁO GIÓ MẠNH, SÓNG LỚN VÀ MƯA DÔNG TRÊN BIỂN",
    "url": "https://kttv.gov.vn/kttv/vi-VN/1/tin-du-bao-gio-manh-song-lon-va-mua-dong-tren-bien-post56628.html",
-   "at": "2026-12-11T04:00:00+07:00"
+   "at": "2026-12-11T10:00:00+07:00"
+  },
+  {
+   "title": "TIN CẢNH BÁO LŨ QUÉT SẠT LỞ ĐẤT, SỤT LÚN ĐẤT DO MƯA LŨ HOẶC DÒNG CHẢY TRÊN KHU VỰC CÁC TỈNH HÀ TĨNH VÀ QUẢNG TRỊ",
+   "url": "https://kttv.gov.vn/kttv/vi-VN/1/tin-canh-bao-lu-quet-sat-lo-dat-sut-lun-dat-do-mua-lu-hoac-dong-chay-tren-khu-vuc-cac-tinh-ha-tinh-va-quang-tri-post56643.html",
+   "at": "2026-12-11T08:23:00+07:00"
   },
   {
    "title": "TIN GIÓ MÙA ĐÔNG BẮC",
@@ -47,11 +52,6 @@
    "title": "TIN CẢNH BÁO LŨ PHỤC VỤ QUY TRÌNH VẬN HÀNH LIÊN HỒ CHỨA SÔNG TRÀ KHÚC",
    "url": "https://kttv.gov.vn/kttv/vi-VN/1/tin-canh-bao-lu-phuc-vu-quy-trinh-van-hanh-lien-ho-chua-song-tra-khuc-post56564.html",
    "at": "2026-12-01T15:06:00+07:00"
-  },
-  {
-   "title": "TIN CẢNH BÁO LŨ PHỤC VỤ QUY TRÌNH VẬN HÀNH LIÊN HỒ CHỨA LƯU VỰC SÔNG KÔN",
-   "url": "https://kttv.gov.vn/kttv/vi-VN/1/tin-canh-bao-lu-phuc-vu-quy-trinh-van-hanh-lien-ho-chua-luu-vuc-song-kon-post56562.html",
-   "at": "2026-12-01T15:03:00+07:00"
   }
  ]
 }
