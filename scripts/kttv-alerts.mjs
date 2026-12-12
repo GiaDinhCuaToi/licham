@@ -37,6 +37,25 @@ export function parseAlerts(html) {
   return out.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 20)
 }
 
+/** HTML trang một tin → { text, pdf }: lời tin (rút gọn) và link bản tin PDF.
+ *  Điện thoại mở trang tin của kttv.gov.vn bị chuyển sang trang chủ di động (nchmf.gov.vn, hay trắng trang)
+ *  nên app hiện lời tin ngay trong app, kèm link PDF (file, không bị chuyển hướng). */
+export function parseArticle(html) {
+  html = html.normalize("NFC")
+  const i = html.indexOf('class="text-content-news"')
+  if (i < 0) return {}
+  let b = html.slice(i, i + 40000)
+  const pdf = (b.match(/href="(https?:\/\/[^"]+\.pdf)"/i) || [])[1]
+  const end = b.search(/<!-+\s*POP UP|Chi tiết tin|<iframe/i)
+  if (end > 0) b = b.slice(0, end)
+  const text = b.replace(/^[^>]*>/, "")
+    .replace(/<(script|style)[\s\S]*?<\/\1>/gi, "")
+    .replace(/<br\s*\/?>|<\/p>|<\/li>|<\/div>/gi, "\n").replace(/<li[^>]*>/gi, "\n• ")
+    .replace(/<[^>]+>/g, "")
+    .split("\n").map((l) => decode(l)).filter((l) => l && l !== "•").join("\n")
+  return { text: text.length > 1500 ? text.slice(0, 1500).replace(/\s+\S*$/, "") + " …" : text, pdf: pdf ? pdf.replace(/([^:])\/\/+/g, "$1/") : undefined }
+}
+
 async function fetchPage(url) {
   const ctl = new AbortController()
   const timer = setTimeout(() => ctl.abort(), 45000)
@@ -63,6 +82,16 @@ async function main() {
   if (!items.length) { console.log("Không lấy được tin — giữ nguyên file cũ."); return }
   let old = null
   try { old = JSON.parse(await readFile(OUT, "utf8")) } catch {}
+  // Lời tin: dùng lại bản đã lấy; tin mới thì tải trang tin (tối đa 8 tin mỗi lần, lỗi thì bỏ qua — app vẫn còn link)
+  let fetched = 0
+  for (const it of items) {
+    const o = old?.items?.find((x) => x.url === it.url)
+    if (o?.text) { it.text = o.text; if (o.pdf) it.pdf = o.pdf; continue }
+    if (process.env.KTTV_HTML || fetched >= 8) continue
+    fetched++
+    try { Object.assign(it, JSON.parse(JSON.stringify(parseArticle(await fetchPage(it.url))))) }
+    catch (e) { console.log(`::warning::${it.url}: ${e.message}`) }
+  }
   if (old && JSON.stringify(old.items) === JSON.stringify(items)) { console.log(`Không có tin mới (${items.length} tin).`); return }
   await mkdir("data", { recursive: true })
   await writeFile(OUT, JSON.stringify({ source: "Cục Khí tượng Thủy văn (kttv.gov.vn)", page, updated: new Date().toISOString(), items }, null, 1) + "\n")
