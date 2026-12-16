@@ -240,3 +240,19 @@ export function timNgayTot(fromJd, days = 60, viec = "chung", nam = null, limit 
   }
   return out.sort((a, b) => b.diem - a.diem || a.jd - b.jd).slice(0, limit).sort((a, b) => a.jd - b.jd)
 }
+
+/** Ý nghĩa 12 trực (theo lệ thường). */
+export const TRUC_Y = {
+  Kiến: "khởi đầu, dựng lên — hợp xuất hành, nhậm chức; kiêng động thổ",
+  Trừ: "trừ bỏ cái cũ — hợp dọn dẹp, chữa bệnh, cắt tóc",
+  Mãn: "đầy đủ — hợp cầu tài, mở hàng, cúng lễ",
+  Bình: "bằng phẳng — việc thường ngày, sửa sang",
+  Định: "yên ổn, chắc chắn — hợp cưới hỏi, ký kết, nhập trạch",
+  Chấp: "giữ lấy — hợp sửa nhà, trồng cây; ít hợp xuất hành",
+  Phá: "phá vỡ — chỉ hợp phá dỡ; kiêng việc lớn (trang tự loại)",
+  Nguy: "nguy hiểm — kiêng việc hệ trọng, đi xa, leo cao",
+  Thành: "thành tựu — tốt cho hầu hết mọi việc",
+  Thu: "thu về — hợp thu nợ, nhập kho; kiêng khai trương, an táng",
+  Khai: "mở ra — hợp khai trương, nhập học, cưới hỏi, động thổ",
+  Bế: "đóng lại — kiêng hầu hết việc; chỉ hợp lấp hố, đắp đê",
+}
