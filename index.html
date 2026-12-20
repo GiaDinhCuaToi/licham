@@ -2,6 +2,8 @@
 <!-- Bản quyền © 2026 Lê Đình Quý (quyhhth@gmail.com). Mọi quyền được bảo lưu. -->
 <html lang="vi">
   <head>
+    <script type="module" crossorigin src="./assets/polyfills-CNg-VNMy.js"></script>
+
     <meta charset="UTF-8" />
     <script>
       // Không bao giờ để màn hình trắng: máy còn giữ trang cũ (bộ nhớ đệm) có thể gọi file mã đã thay → tự tải lại bản mới 1 lần;
@@ -41,7 +43,7 @@
         setTimeout(function () {
           if (window.__lichamBooted) return
           var m = document.getElementById("boot-msg")
-          if (m) m.innerHTML = '<div><p>Trang tải chưa xong.</p><button onclick="try{sessionStorage.removeItem(\'' + KEY + '\')}catch(e){};location.replace(location.pathname+\'?v=\'+Date.now()+location.hash)" style="font-size:16px;padding:10px 22px;border:0;border-radius:12px;background:#b3261e;color:#fff">Tải lại</button><p style="font-size:13px">Vẫn trắng? Thử mở bằng Chrome / Safari bản mới.</p>' + (bootErr ? '<p style="font-size:12px;opacity:.7">Lỗi: ' + bootErr.replace(/[<>&]/g, "") + '</p>' : "") + '</div>'
+          if (m) m.innerHTML = '<div><p>Trang tải chưa xong.</p><button onclick="try{sessionStorage.removeItem(\'' + KEY + '\')}catch(e){};location.replace(location.pathname+\'?v=\'+Date.now()+location.hash)" style="font-size:16px;padding:10px 22px;border:0;border-radius:12px;background:#b3261e;color:#fff">Tải lại</button><p style="font-size:13px">Vẫn trắng? Thử mở bằng Chrome / Safari bản mới.</p>' + (bootErr ? '<p style="font-size:12px;opacity:.7">Lỗi: ' + bootErr.replace(/[<>&]/g, "") + '</p>' : "") + '<p style="font-size:11px;opacity:.6">' + navigator.userAgent.replace(/[<>&]/g, "") + '</p></div>'
         }, 12000)
       })()
     </script>
@@ -67,11 +69,16 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <!-- phông chữ tải KHÔNG chặn trang: 4G có sóng mà không có mạng thì trang vẫn hiện ngay bằng phông của máy -->
     <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Noto+Serif:wght@600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
-    <script type="module" crossorigin src="./assets/index-DfpRju0T.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-DtMXwyMl.css">
+    <script type="module" crossorigin src="./assets/index-yz4quLtQ.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-G-juNtol.css">
+    <script type="module">import.meta.url;import("_").catch(()=>1);(async function*(){})().next();if(location.protocol!="file:"){window.__vite_is_modern_browser=true}</script>
+    <script type="module">!function(){if(window.__vite_is_modern_browser)return;console.warn("vite: loading legacy chunks, syntax error above and the same error below should be ignored");var e=document.getElementById("vite-legacy-polyfill"),n=document.createElement("script");n.src=e.src,n.onload=function(){System.import(document.getElementById('vite-legacy-entry').getAttribute('data-src'))},document.body.appendChild(n)}();</script>
   </head>
   <body>
     <div id="app"><div id="boot-msg" style="min-height:100vh;display:grid;place-items:center;font-family:system-ui,sans-serif;color:#7a6455;background:#faf6ef;text-align:center;padding:24px">Đang tải lịch…</div></div>
     <noscript>Trang cần bật JavaScript.</noscript>
+    <script nomodule>!function(){var e=document,t=e.createElement("script");if(!("noModule"in t)&&"onbeforeload"in t){var n=!1;e.addEventListener("beforeload",(function(e){if(e.target===t)n=!0;else if(!e.target.hasAttribute("nomodule")||!n)return;e.preventDefault()}),!0),t.type="module",t.src=".",e.head.appendChild(t),t.remove()}}();</script>
+    <script nomodule crossorigin id="vite-legacy-polyfill" src="./assets/polyfills-legacy-CGPmvpbI.js"></script>
+    <script nomodule crossorigin id="vite-legacy-entry" data-src="./assets/index-legacy-CLPUXfGs.js">System.import(document.getElementById('vite-legacy-entry').getAttribute('data-src'))</script>
   </body>
 </html>
