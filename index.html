@@ -6,8 +6,30 @@
     <script>
       // Không bao giờ để màn hình trắng: máy còn giữ trang cũ (bộ nhớ đệm) có thể gọi file mã đã thay → tự tải lại bản mới 1 lần;
       // sau 12 giây mã vẫn chưa chạy được (lỗi / mạng chậm) thì hiện nút Tải lại.
+      // Bù lệnh cho trình duyệt cũ (app TV Samsung 2019–2020 chạy nhân Chromium 63–69, thiếu các lệnh dưới đây)
+      (function () {
+        if (typeof globalThis === "undefined") window.globalThis = window
+        if (!Object.fromEntries) Object.fromEntries = function (it) { var o = {}; Array.from(it, function (kv) { o[kv[0]] = kv[1] }); return o }
+        if (!Promise.allSettled) Promise.allSettled = function (ps) {
+          return Promise.all(Array.from(ps, function (p) {
+            return Promise.resolve(p).then(function (v) { return { status: "fulfilled", value: v } }, function (r) { return { status: "rejected", reason: r } })
+          }))
+        }
+        if (!Array.prototype.flat) Object.defineProperty(Array.prototype, "flat", { configurable: true, writable: true, value: function (d) {
+          d = d === undefined ? 1 : d
+          return d < 1 ? this.slice() : this.reduce(function (a, x) { return a.concat(Array.isArray(x) ? x.flat(d - 1) : x) }, [])
+        } })
+        if (!Array.prototype.flatMap) Object.defineProperty(Array.prototype, "flatMap", { configurable: true, writable: true, value: function (f, t) { return this.map(f, t).flat() } })
+        if (!String.prototype.replaceAll) Object.defineProperty(String.prototype, "replaceAll", { configurable: true, writable: true, value: function (a, b) {
+          return a instanceof RegExp ? this.replace(a, b) : this.split(a).join(b)
+        } })
+        if (!Array.prototype.at) Object.defineProperty(Array.prototype, "at", { configurable: true, writable: true, value: function (i) { i = Math.trunc(i) || 0; return this[i < 0 ? this.length + i : i] } })
+      })();
       (function () {
         var KEY = "licham.bootReload"
+        // ghi lại lỗi xảy ra khi trang đang khởi động → hiện kèm thông báo "Trang tải chưa xong" (để biết vì sao)
+        var bootErr = ""
+        addEventListener("error", function (e) { if (!window.__lichamBooted && e && e.message) bootErr = bootErr || (e.message + (e.filename ? " @" + String(e.filename).split("/").pop() + ":" + e.lineno : "")) })
         function fresh() {
           try { if (sessionStorage.getItem(KEY)) return; sessionStorage.setItem(KEY, "1") } catch (e) {}
           location.replace(location.pathname + "?v=" + Date.now() + location.hash)
@@ -19,7 +41,7 @@
         setTimeout(function () {
           if (window.__lichamBooted) return
           var m = document.getElementById("boot-msg")
-          if (m) m.innerHTML = '<div><p>Trang tải chưa xong.</p><button onclick="try{sessionStorage.removeItem(\'' + KEY + '\')}catch(e){};location.replace(location.pathname+\'?v=\'+Date.now()+location.hash)" style="font-size:16px;padding:10px 22px;border:0;border-radius:12px;background:#b3261e;color:#fff">Tải lại</button><p style="font-size:13px">Vẫn trắng? Thử mở bằng Chrome / Safari bản mới.</p></div>'
+          if (m) m.innerHTML = '<div><p>Trang tải chưa xong.</p><button onclick="try{sessionStorage.removeItem(\'' + KEY + '\')}catch(e){};location.replace(location.pathname+\'?v=\'+Date.now()+location.hash)" style="font-size:16px;padding:10px 22px;border:0;border-radius:12px;background:#b3261e;color:#fff">Tải lại</button><p style="font-size:13px">Vẫn trắng? Thử mở bằng Chrome / Safari bản mới.</p>' + (bootErr ? '<p style="font-size:12px;opacity:.7">Lỗi: ' + bootErr.replace(/[<>&]/g, "") + '</p>' : "") + '</div>'
         }, 12000)
       })()
     </script>
