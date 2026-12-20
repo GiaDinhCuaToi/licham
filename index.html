@@ -10,6 +10,21 @@
       // sau 12 giây mã vẫn chưa chạy được (lỗi / mạng chậm) thì hiện nút Tải lại.
       // Mở từ app TV Samsung (?app=tizen): ghi nhớ cho cả lần tải lại (địa chỉ ?v=… không còn ?app=)
       try { if (/[?&]app=tizen/.test(location.search)) sessionStorage.setItem("licham.inApp", "tizen") } catch (e) {}
+      // Lưới an toàn cho app TV: nút Back mà không phần nào của trang xử lý (trang đang tải lại, màn lỗi, mất tiêu điểm…)
+      // → nhờ vỏ app thoát. Nghe ở window = chạy SAU mọi xử lý của trang; trang đã xử lý thì đã gọi preventDefault.
+      (function () {
+        var framed = false
+        try { framed = window.top !== window.self } catch (e) { framed = true }
+        if (!framed && !/[?&]app=tizen/.test(location.search)) return
+        window.addEventListener("keydown", function (e) {
+          var k = e.key
+          var back = e.keyCode === 10009 || k === "XF86Back" || k === "Back" || k === "GoBack" || k === "BrowserBack"
+          if (!back || e.defaultPrevented || document.querySelector("dialog[open]")) return
+          e.preventDefault()
+          try { tizen.application.getCurrentApplication().exit(); return } catch (x) {}
+          try { window.parent.postMessage("licham-exit", "*") } catch (x) {}
+        })
+      })()
       // Bù lệnh cho trình duyệt cũ (app TV Samsung 2019–2020 chạy nhân Chromium 63–69, thiếu các lệnh dưới đây)
       (function () {
         if (typeof globalThis === "undefined") window.globalThis = window
