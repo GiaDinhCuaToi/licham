@@ -3,6 +3,7 @@
 // Bài mẫu soạn theo các bản văn khấn cổ truyền phổ biến — mỗi nhà có thể sửa lại cho đúng lệ nhà mình
 // (bài đã sửa lưu trong dữ liệu gia đình: data.vanKhan[id] = { text, by, at }; thông tin chung: data.vanKhanInfo).
 import * as A from "./amlich.js"
+import { nextOccurrence } from "./events.js"
 
 const MO = "Nam mô A Di Đà Phật! (3 lần)"
 const LAY = "Con lạy chín phương Trời, mười phương Chư Phật, Chư Phật mười phương."
@@ -98,6 +99,64 @@ ${MO}`,
 ]
 export const baiById = (id) => BAI.find((b) => b.id === id)
 
+/**
+ * Mẫu để BẮT ĐẦU một bài tự thêm (đi chùa, đi đền, ngày giỗ…). Không gắn dịp nào — nhà mình chép về rồi sửa.
+ * Bài tự thêm lưu ở data.vanKhanCustom = [{ id, title, when, eventId, text, by, at }].
+ */
+export const MAU_THEM = [
+  {
+    key: "gio", title: "Văn khấn ngày giỗ", when: "Ngày giỗ (cúng chính kỵ)",
+    text: `${MO}
+${LAY}
+Con kính lạy Hoàng thiên Hậu thổ chư vị Tôn thần.
+Con kính lạy ngài Bản cảnh Thành hoàng, ngài Bản xứ Thổ địa, ngài Bản gia Táo quân cùng các vị Thần linh cai quản trong xứ này.
+${GIATIEN}
+${TINCHU}
+Hôm nay là ngày {ngayGoi} tháng {thang} năm {nam}, nhân ngày {suKien}.
+Chúng con cùng toàn thể con cháu thành tâm sắm sửa hương hoa, lễ vật, mâm cỗ dâng lên trước án, kính mời hương linh ……………… về thụ hưởng lễ vật.
+Cúi xin hương linh phù hộ độ trì cho con cháu được bình an, mạnh khỏe, gia đình hòa thuận, mọi sự tốt lành.
+Chúng con lễ bạc tâm thành, trước án kính lễ, cúi xin chứng giám.
+${MO}`,
+  },
+  {
+    key: "chua", title: "Văn khấn lễ Phật khi đi chùa", when: "Khi đi lễ chùa (khấn ở ban Tam Bảo)",
+    text: `${MO}
+Đệ tử con thành tâm kính lạy Mười phương Chư Phật, Chư vị Bồ Tát, Chư Hiền Thánh Tăng.
+Con kính lạy Đức Bản sư Thích Ca Mâu Ni Phật, Đức A Di Đà Phật, Đức Quán Thế Âm Bồ Tát.
+${TINCHU}
+Hôm nay là ngày {ngayGoi} tháng {thang} năm {nam}, đệ tử con thành tâm đến chùa ………………, kính dâng hương hoa, lễ vật, thắp nén tâm hương trước Tam Bảo.
+Cúi xin Chư Phật, Chư Bồ Tát từ bi gia hộ cho đệ tử con cùng gia đình thân tâm an lạc, phúc thọ khang ninh, mọi sự tốt lành, sở cầu như ý.
+Đệ tử con lễ bạc tâm thành, cúi xin chứng giám.
+${MO}`,
+  },
+  {
+    key: "den", title: "Văn khấn khi đi đền, phủ", when: "Khi đi lễ đền, phủ",
+    text: `${MO}
+${LAY}
+Con kính lạy Đức Thánh / Đức Mẫu đền ………………
+${TINCHU}
+Hôm nay là ngày {ngayGoi} tháng {thang} năm {nam}, tín chủ con thành tâm đến đền, kính dâng hương hoa, lễ vật, thắp nén tâm hương trước án.
+Cúi xin Đức Thánh / Đức Mẫu thương xót, gia ân phù hộ cho gia đình chúng con được bình an, mạnh khỏe, làm ăn thuận lợi, mọi sự hanh thông.
+Chúng con lễ bạc tâm thành, cúi xin chứng giám.
+${MO}`,
+  },
+  {
+    key: "thantai", title: "Văn khấn Thần Tài, Thổ Địa", when: "Mùng 10 hàng tháng, hoặc sáng mỗi ngày",
+    text: `${MO}
+${LAY}
+Con kính lạy ngài Đông Trù Tư mệnh Táo phủ Thần quân.
+Con kính lạy ngài Thần Tài, ngài Thổ Địa cùng các vị Thần linh cai quản trong xứ này.
+${TINCHU}
+Hôm nay là ngày {ngayGoi} tháng {thang} năm {nam}, tín chủ con thành tâm sắm sửa hương hoa, lễ vật, dâng lên trước án.
+Cúi xin các ngài phù hộ cho gia đình chúng con buôn bán hanh thông, tài lộc dồi dào, gia đạo bình an.
+Chúng con lễ bạc tâm thành, cúi xin chứng giám.
+${MO}`,
+  },
+  { key: "trong", title: "", when: "", text: `${MO}\n\n${MO}` },
+]
+export const customList = (family) => (Array.isArray(family?.vanKhanCustom) ? family.vanKhanCustom : [])
+export const customById = (family, id) => customList(family).find((c) => c.id === id)
+
 /** Chỗ trống tự điền: [mã, giải thích]. tinChu / diaChi / hoGia do gia đình nhập; còn lại tự tính theo ngày cúng. */
 export const FIELDS = [
   ["tinChu", "tên người khấn (tín chủ)"],
@@ -108,6 +167,7 @@ export const FIELDS = [
   ["thang", "tên tháng âm: Giêng, Hai… Chạp"],
   ["nam", "năm âm lịch (can chi), vd. Bính Ngọ"],
   ["namMoi", "năm mới (can chi) — dùng cho Giao thừa"],
+  ["suKien", "tên sự kiện gắn với bài (vd. Giỗ ông nội)"],
 ]
 const BLANK = "………………"
 
@@ -117,13 +177,13 @@ export function ngayGoi(d) {
 }
 
 /** Thông tin ngày cúng (jd) để điền vào bài. info = { tinChu, diaChi, hoGia } của gia đình. */
-export function contextFor(jd, info = {}) {
+export function contextFor(jd, info = {}, extra = {}) {
   const [d, m, y] = A.jdToDate(jd)
   const L = A.solar2lunar(d, m, y)
   return {
     tinChu: info.tinChu, diaChi: info.diaChi, hoGia: info.hoGia,
     ngay: String(L.day), ngayGoi: ngayGoi(L.day), thang: A.TEN_THANG_AM[L.month - 1] + (L.leap ? " nhuận" : ""),
-    nam: A.canChiYear(L.year), namMoi: A.canChiYear(L.year + 1),
+    nam: A.canChiYear(L.year), namMoi: A.canChiYear(L.year + 1), ...extra,
   }
 }
 
@@ -138,6 +198,8 @@ export function fill(text, ctx = {}) {
 
 /** Bài của gia đình (đã sửa) hoặc bài mẫu. */
 export function textOf(id, family) {
+  const c = customById(family, id)
+  if (c) return c.text || ""
   const own = family?.vanKhan?.[id]?.text
   return own && own.trim() ? own : baiById(id)?.text || ""
 }
@@ -206,3 +268,27 @@ export function tetCountdown(ms = Date.now()) {
   if (jd === tetJd - 1) return { phase: "giaothua", days: 0, msLeft, canChi, oldCanChi: A.canChiYear(tetYear - 1), tetJd }
   return { phase: "before", days: tetJd - jd, msLeft, canChi, tetJd }
 }
+
+/** Sự kiện mà bài tự thêm gắn vào (nếu còn). */
+export const linkedEvent = (family, c) => (c?.eventId ? (family?.events || []).find((e) => e.id === c.eventId) || null : null)
+/** Lần tới (tính cả hôm nay) của sự kiện gắn với bài tự thêm: { jd, daysLeft } hoặc null. */
+export function customNext(family, c, jd) {
+  const ev = linkedEvent(family, c)
+  if (!ev) return null
+  const [d, m, y] = A.jdToDate(jd)
+  const o = nextOccurrence(ev, { day: d, month: m, year: y })
+  return o ? { jd: o.jd, daysLeft: o.jd - jd } : null
+}
+/** Bài tự thêm cần hiện quanh ngày jd (hôm nay hoặc ngày mai là ngày của sự kiện gắn với bài). */
+export function customOn(family, jd) {
+  const out = []
+  for (const c of customList(family)) {
+    const n = customNext(family, c, jd)
+    if (n && n.daysLeft <= 1) out.push({ id: c.id, jd: n.jd })
+  }
+  return out
+}
+/** Chỗ trống riêng của một bài (tên sự kiện gắn với bài tự thêm). */
+export const extraFor = (family, id) => { const ev = linkedEvent(family, customById(family, id)); return ev ? { suKien: ev.title } : {} }
+/** Tên bài (mẫu hoặc tự thêm). */
+export const titleOf = (family, id) => customById(family, id)?.title || baiById(id)?.title || ""
