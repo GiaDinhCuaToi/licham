@@ -152,6 +152,33 @@ Cúi xin các ngài phù hộ cho gia đình chúng con buôn bán hanh thông, 
 Chúng con lễ bạc tâm thành, cúi xin chứng giám.
 ${MO}`,
   },
+  {
+    key: "tangia", title: "Văn khấn cúng nhập trạch (về nhà mới, tân gia)", when: "Ngày về nhà mới — chọn giờ tốt",
+    text: `${MO}
+${LAY}
+Con kính lạy Hoàng thiên Hậu thổ chư vị Tôn thần.
+Con kính lạy ngài Bản cảnh Thành hoàng, ngài Bản xứ Thổ địa, ngài Bản gia Táo quân, Ngũ phương, Long mạch, Tài thần cùng các vị Thần linh cai quản trong xứ này.
+${GIATIEN}
+${TINCHU}
+Hôm nay là ngày {ngayGoi} tháng {thang} năm {nam}, gặp tiết lành, ngày tốt, gia đình chúng con dọn đến nhà mới tại: ………………
+Chúng con thành tâm sắm sửa hương hoa, lễ vật, kính cẩn dâng lên trước án, kính mời các vị Thần linh, Thổ địa, Táo quân và chư vị Tôn thần giáng lâm chứng giám.
+Cúi xin cho chúng con được nhập trạch, cư ngụ tại đây; xin phù hộ cho gia đình chúng con an cư lạc nghiệp, gia đạo hưng long, người người mạnh khỏe, mọi sự hanh thông.
+Chúng con lễ bạc tâm thành, trước án kính lễ, cúi xin chứng giám.
+${MO}`,
+  },
+  {
+    key: "khaitruong", title: "Văn khấn khai trương cửa hàng", when: "Ngày khai trương — chọn giờ hoàng đạo",
+    text: `${MO}
+${LAY}
+Con kính lạy Hoàng thiên Hậu thổ chư vị Tôn thần.
+Con kính lạy ngài Bản cảnh Thành hoàng, ngài Bản xứ Thổ địa, ngài Thần Tài, ngài Ông Địa cùng các vị Thần linh cai quản trong xứ này.
+${TINCHU}
+Hôm nay là ngày {ngayGoi} tháng {thang} năm {nam}, ngày lành tháng tốt, tín chủ con khai trương cửa hàng / công ty ………………, tại: ………………
+Tín chủ con thành tâm sắm sửa hương hoa, lễ vật, kính dâng trước án, kính mời các vị Tôn thần giáng lâm chứng giám.
+Cúi xin các ngài phù hộ cho cửa hàng của chúng con khai trương hồng phát, buôn bán thuận lợi, khách hàng đông vui, tài lộc dồi dào, mọi việc hanh thông.
+Chúng con lễ bạc tâm thành, trước án kính lễ, cúi xin chứng giám.
+${MO}`,
+  },
   { key: "trong", title: "", when: "", text: `${MO}\n\n${MO}` },
 ]
 export const customList = (family) => (Array.isArray(family?.vanKhanCustom) ? family.vanKhanCustom : [])
