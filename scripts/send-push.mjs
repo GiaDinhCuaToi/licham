@@ -57,7 +57,13 @@ const payload = {
   body: String(req.body || "").slice(0, 400),
   icon: "notify/thongbao.png",
   tag: `msg-${queue.id}`,
-  hash: target.familyId ? `#/?fam=${target.familyId}` : "#/",
+  // trang được mở khi bấm thông báo: chỉ nhận vài trang trong app (vd. bài văn khấn được gửi cho cả nhà)
+  hash: (() => {
+    const m = /^#\/(van-khan)(?:\?bai=([\w-]{1,40}))?$/.exec(String(req.hash || ""))
+    const fam = target.familyId ? `fam=${target.familyId}` : ""
+    if (m) return `#/${m[1]}?${[m[2] ? `bai=${m[2]}` : "", fam].filter(Boolean).join("&")}`
+    return target.familyId ? `#/?${fam}` : "#/"
+  })(),
 }
 const r = await sendToDevices(devices, payload, { exclude: req.excludeEndpoint, mute: target.mute })
 console.log(`Đã gửi ${r.sent} thông báo (${r.gone} thiết bị hết hạn, ${r.failed} lỗi).`)
