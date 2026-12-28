@@ -16,5 +16,9 @@
     "body": "Từ giờ có thể vào menu công cụ, nhấn vào nút Văn khấn để thêm hoặc sửa văn khấn, có thể tham khảo người nhà để sửa lại cho đúng",
     "until": "2026-12-31",
     "at": "2026-12-28T04:42:53.053Z"
+  },
+  "theme": {
+    "mode": "off",
+    "fx": true
   }
 }
