@@ -12,5 +12,13 @@
   "theme": {
     "mode": "auto",
     "fx": true
+  },
+  "announcement": {
+    "id": "74001805-c6f1-4c3e-bc61-53087cd06d86",
+    "kind": "info",
+    "title": "Thay đổi giao diện",
+    "body": "Bố trí lại giao diện gọn gàng hơn, thu gọn chức năng, ẩn bớt đi không show ra như trước",
+    "until": "2027-01-02",
+    "at": "2026-12-30T03:27:59.024Z"
   }
 }
