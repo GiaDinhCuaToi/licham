@@ -109,7 +109,8 @@ export function parseSpoken(text) {
     const weGive = /\b(nhà mình|mình|nhà tôi|tôi|con|cháu|em)\b/.test(left) && !/\b(người ta|họ)\b/.test(left)
     const L = clean(0, vi), R = clean(vi + 1, end)
     who = weGive && R ? R : L && !weGive ? L : R || L
-    if (weGive && R && !dir) dir = "di"
+    // thứ tự chữ: "Bác Ba mừng …" = người ta mừng mình; "Mừng bác Ba …" / "nhà mình mừng bác Ba …" = mình mừng người
+    if (!dir) dir = weGive && R ? "di" : L && !weGive ? "nhan" : R ? "di" : null
   } else who = clean(0, end)
   if (!who && run) who = clean(run.j + 1, toks.length)
   // bỏ đại từ người nói còn sót ở đầu ("con", "cháu" đứng trước tên người khác)
