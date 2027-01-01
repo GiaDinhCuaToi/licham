@@ -54,8 +54,10 @@ export function parseAmount(input) {
  * Trả về { who, amount, kind, dir } — phần nào không nghe ra thì null.
  */
 const NUMW = { "không": 0, "một": 1, "mốt": 1, "hai": 2, "ba": 3, "bốn": 4, "tư": 4, "năm": 5, "lăm": 5, "nhăm": 5, "sáu": 6, "bảy": 7, "bẩy": 7, "tám": 8, "chín": 9 }
+// từ xưng hô: chữ số đứng ngay sau ("chú Tư", "ông Ba") là tên người
+const TITLES = new Set(["ông", "bà", "bác", "chú", "cô", "o", "dì", "cậu", "mợ", "thím", "anh", "chị", "em", "con", "cháu", "út"])
 const UNIT1K = new Set(["k", "nghìn", "ngàn", "nghin", "ngan", "ng"]), UNIT1M = new Set(["triệu", "tr", "trieu", "củ", "m"])
-const FILLER = new Set(["mừng", "phúng", "viếng", "cho", "được", "gửi", "đi", "tiền", "đồng", "đ", "vnđ", "là", "với", "thì", "ạ", "nhé", "và", "ghi", "sổ"])
+const FILLER = new Set(["thì", "à", "ừ", "ờ", "dạ", "vâng", "ừm", "này", "mừng", "phúng", "viếng", "cho", "được", "gửi", "đi", "tiền", "đồng", "đ", "vnđ", "là", "với", "thì", "ạ", "nhé", "và", "ghi", "sổ"])
 const KIND_WORDS = [
   [/đám cưới|cưới|hỏi vợ|lấy vợ|lấy chồng/, "cuoi"], [/đám hiếu|đám ma|ma chay|tang|phúng|viếng/, "hieu"], [/tân gia|nhà mới|lên nhà/, "tangia"],
   [/mừng thọ|thượng thọ|\bthọ\b/, "tho"], [/đầy tháng|thôi nôi|đầy năm/, "daythang"], [/thăm ốm|ốm|nằm viện|bệnh viện/, "om"],
@@ -74,7 +76,7 @@ export function parseSpoken(text) {
   const isNum = (w) => /^\d+([.,]\d+)*$/.test(w)
   const isPart = (w, i) => isNum(w) || UNIT1K.has(w) || UNIT1M.has(w) || ["trăm", "mươi", "mười", "linh", "lẻ", "rưỡi", "rưởi", "đồng", "đ"].includes(w) ||
     // chữ số đứng ngay trước một chữ số khác ("Bảy hai trăm") là tên người, không phải tiền
-    (w in NUMW && !(toks[i + 1] in NUMW) && (w !== "năm" || [toks[i - 1], toks[i + 1]].some((x) => x && (isNum(x) || x in NUMW || ["trăm", "mươi", "mười", "nghìn", "ngàn", "triệu", "k", "rưỡi"].includes(x)))))
+    (w in NUMW && !(toks[i + 1] in NUMW) && !TITLES.has(toks[i - 1]) && (w !== "năm" || [toks[i - 1], toks[i + 1]].some((x) => x && (isNum(x) || x in NUMW || ["trăm", "mươi", "mười", "nghìn", "ngàn", "triệu", "k", "rưỡi"].includes(x)))))
   // các đoạn liền nhau toàn chữ/số chỉ tiền → tính giá trị; lấy đoạn cuối có giá trị
   const runs = []
   for (let i = 0; i < toks.length; i++) {
@@ -98,8 +100,25 @@ export function parseSpoken(text) {
     const w = toksO.slice(a, b).filter((x, k) => keep[k] && !FILLER.has(low[k]) && low[k] !== "mình" && !/^[.,]+$/.test(x))
     return w.join(" ").replace(/^[,.\s]+|[,.\s]+$/g, "")
   }
-  let who = run ? clean(0, run.i) || clean(run.j + 1, toks.length) : clean(0, toks.length)
-  who = who ? who.charAt(0).toUpperCase() + who.slice(1) : null
+  // phần trước tiền; nếu có "mừng/phúng/viếng" mà bên trái chỉ là "nhà mình…" (mình là người mừng) → tên ở bên phải động từ
+  const end = run ? run.i : toks.length
+  let who = ""
+  const vi = toks.slice(0, end).findIndex((w) => ["mừng", "phúng", "viếng"].includes(w))
+  if (vi >= 0) {
+    const left = toks.slice(0, vi).join(" ")
+    const weGive = /\b(nhà mình|mình|nhà tôi|tôi|con|cháu|em)\b/.test(left) && !/\b(người ta|họ)\b/.test(left)
+    const L = clean(0, vi), R = clean(vi + 1, end)
+    who = weGive && R ? R : L && !weGive ? L : R || L
+    if (weGive && R && !dir) dir = "di"
+  } else who = clean(0, end)
+  if (!who && run) who = clean(run.j + 1, toks.length)
+  // bỏ đại từ người nói còn sót ở đầu ("con", "cháu" đứng trước tên người khác)
+  who = who.replace(/^(con|cháu|em|tôi)\s+(?=(nhà|bác|chú|cô|o|dì|cậu|mợ|thím|anh|chị|ông|bà|em)(\s|$))/i, "")
+  who = who ? who.split(" ").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ") : null
+  if (who && /^(Nhà|Bác|Chú|Cô|O|Dì|Cậu|Mợ|Thím|Anh|Chị|Ông|Bà|Em)(?=\s|$)/.test(who)) {
+    // giữ chữ thường cho từ xưng hô ở giữa: "Nhà Bác Hùng" → "Nhà bác Hùng"
+    who = who.replace(/(?<=\S )(Bác|Chú|Cô|O|Dì|Cậu|Mợ|Thím|Anh|Chị|Ông|Bà|Em)(?= )/g, (m) => m.toLowerCase())
+  }
   return { who, amount, kind, dir }
 }
 function evalMoney(ws) {
