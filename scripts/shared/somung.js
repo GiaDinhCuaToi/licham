@@ -48,6 +48,84 @@ export function parseAmount(input) {
   return null
 }
 
+/**
+ * Hiểu một câu đọc to (nhận giọng) để ghi sổ: "cô Hùng mừng 200 nghìn", "bác Tư phúng 1 triệu rưỡi",
+ * "mừng cưới chú Nam hai trăm nghìn", "nhà mình mừng tân gia anh Bình 500k".
+ * Trả về { who, amount, kind, dir } — phần nào không nghe ra thì null.
+ */
+const NUMW = { "không": 0, "một": 1, "mốt": 1, "hai": 2, "ba": 3, "bốn": 4, "tư": 4, "năm": 5, "lăm": 5, "nhăm": 5, "sáu": 6, "bảy": 7, "bẩy": 7, "tám": 8, "chín": 9 }
+const UNIT1K = new Set(["k", "nghìn", "ngàn", "nghin", "ngan", "ng"]), UNIT1M = new Set(["triệu", "tr", "trieu", "củ", "m"])
+const FILLER = new Set(["mừng", "phúng", "viếng", "cho", "được", "gửi", "đi", "tiền", "đồng", "đ", "vnđ", "là", "với", "thì", "ạ", "nhé", "và", "ghi", "sổ"])
+const KIND_WORDS = [
+  [/đám cưới|cưới|hỏi vợ|lấy vợ|lấy chồng/, "cuoi"], [/đám hiếu|đám ma|ma chay|tang|phúng|viếng/, "hieu"], [/tân gia|nhà mới|lên nhà/, "tangia"],
+  [/mừng thọ|thượng thọ|\bthọ\b/, "tho"], [/đầy tháng|thôi nôi|đầy năm/, "daythang"], [/thăm ốm|ốm|nằm viện|bệnh viện/, "om"],
+]
+export function parseSpoken(text) {
+  const orig = String(text || "").normalize("NFC").replace(/[!?;:"“”]/g, " ")
+  const raw = orig.toLowerCase()
+  let kind = null
+  for (const [re, k] of KIND_WORDS) if (re.test(raw)) { kind = k; break }
+  let dir = null
+  if (/(người ta|họ) mừng nhà mình|mừng nhà mình|phúng nhà mình|cho nhà mình|nhà mình nhận/.test(raw)) dir = "nhan"
+  else if (/nhà mình (đi )?(mừng|phúng|viếng)|mình đi (mừng|phúng)|đi mừng|đi phúng/.test(raw)) dir = "di"
+  // tách "200k" → "200 k", "1tr5" → "1 tr 5"
+  const split = (x) => x.replace(/(\d)(\p{L})/gu, "$1 $2").replace(/(\p{L})(\d)/gu, "$1 $2").replace(/,(?!\d)/g, " ").split(/\s+/).filter(Boolean)
+  const toks = split(raw), toksO = split(orig) // cùng cách tách → cùng vị trí; toksO giữ chữ hoa của tên
+  const isNum = (w) => /^\d+([.,]\d+)*$/.test(w)
+  const isPart = (w, i) => isNum(w) || UNIT1K.has(w) || UNIT1M.has(w) || ["trăm", "mươi", "mười", "linh", "lẻ", "rưỡi", "rưởi", "đồng", "đ"].includes(w) ||
+    // chữ số đứng ngay trước một chữ số khác ("Bảy hai trăm") là tên người, không phải tiền
+    (w in NUMW && !(toks[i + 1] in NUMW) && (w !== "năm" || [toks[i - 1], toks[i + 1]].some((x) => x && (isNum(x) || x in NUMW || ["trăm", "mươi", "mười", "nghìn", "ngàn", "triệu", "k", "rưỡi"].includes(x)))))
+  // các đoạn liền nhau toàn chữ/số chỉ tiền → tính giá trị; lấy đoạn cuối có giá trị
+  const runs = []
+  for (let i = 0; i < toks.length; i++) {
+    if (!isPart(toks[i], i) || ["đồng", "đ", "linh", "lẻ", "rưỡi", "rưởi"].includes(toks[i])) continue
+    let j = i
+    while (j + 1 < toks.length && isPart(toks[j + 1], j + 1)) j++
+    const v = evalMoney(toks.slice(i, j + 1))
+    if (v) runs.push({ i, j, v })
+    i = j
+  }
+  const run = runs.filter((r) => r.v >= 1000).pop() || null
+  const amount = run ? run.v : null
+  // tên: phần trước số tiền (không có thì phần sau), bỏ chữ đệm và chữ chỉ việc
+  const clean = (a, b) => {
+    // đánh dấu các chữ cần bỏ (chữ đệm, chữ chỉ việc, "nhà mình"…) trên bản chữ thường, giữ chữ hoa ở bản gốc
+    const low = toks.slice(a, b), keep = low.map(() => true)
+    const joined = low.join(" ")
+    const drop = (re) => { for (const m of joined.matchAll(new RegExp(re.source, "g"))) { let pos = 0; low.forEach((w, k) => { const st = pos; pos += w.length + 1; if (st >= m.index && st < m.index + m[0].length) keep[k] = false }) } }
+    for (const [re] of KIND_WORDS) drop(re)
+    drop(/\b(người ta|họ|nhà mình)\b/)
+    const w = toksO.slice(a, b).filter((x, k) => keep[k] && !FILLER.has(low[k]) && low[k] !== "mình" && !/^[.,]+$/.test(x))
+    return w.join(" ").replace(/^[,.\s]+|[,.\s]+$/g, "")
+  }
+  let who = run ? clean(0, run.i) || clean(run.j + 1, toks.length) : clean(0, toks.length)
+  who = who ? who.charAt(0).toUpperCase() + who.slice(1) : null
+  return { who, amount, kind, dir }
+}
+function evalMoney(ws) {
+  let total = 0, seg = 0, pend = 0, scale = 0, lastTram = false, any = false
+  for (const w of ws) {
+    if (/^\d+([.,]\d+)*$/.test(w)) {
+      const n = /^\d{1,3}([.,]\d{3})+$/.test(w) ? +w.replace(/[.,]/g, "") : parseFloat(w.replace(",", "."))
+      seg += pend; pend = n; any = true; lastTram = false
+    } else if (w in NUMW) { if (pend >= 10) { seg += pend; pend = 0 } pend = pend * 0 + NUMW[w]; any = true; lastTram = false }
+    else if (w === "mười") { seg += 10 + pend * 0; pend = 0; any = true }
+    else if (w === "mươi") { seg += (pend || 1) * 10; pend = 0 }
+    else if (w === "trăm") { seg += (pend || 1) * 100; pend = 0; lastTram = true }
+    else if (UNIT1K.has(w)) { total += (seg + pend || 1) * 1e3; seg = pend = 0; scale = 1e3; lastTram = false }
+    else if (UNIT1M.has(w)) { total += (seg + pend || 1) * 1e6; seg = pend = 0; scale = 1e6; lastTram = false }
+    else if (w === "rưỡi" || w === "rưởi") { if (lastTram) seg += 50; else if (scale) total += scale / 2 }
+  }
+  if (!any) return 0
+  const rest = seg + pend
+  if (rest) {
+    if (scale === 1e6) total += rest < 10 ? rest * 1e5 : rest < 100 ? rest * 1e4 : rest * 1e3
+    else if (scale === 1e3) total += rest
+    else total = rest > 0 && rest < 10000 ? rest * 1000 : rest
+  }
+  return Math.round(total)
+}
+
 /** 1500000 → "1.500.000 đ" */
 export const fmtMoney = (n) => (n == null || !isFinite(n) ? "" : `${Math.round(n).toLocaleString("de-DE")} đ`)
 
